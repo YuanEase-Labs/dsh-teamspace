@@ -36,10 +36,14 @@ Install the pinned DSH CLI and pnpm into a test-only directory or point `DSH_BIN
 npm install --prefix .tmp/harness --no-audit --no-fund --ignore-scripts @deepseek-ai/dsh@0.3.0-rc.4 pnpm@11.28.5
 export PATH="$PWD/.tmp/harness/node_modules/.bin:$PATH"
 ./node_modules/.bin/playwright install chromium --only-shell
-DSH_SPEC="$PWD/dist/dsh-teamspace-0.1.0.tgz" npm run e2e
+export DSH_SPEC="$PWD/dist/dsh-teamspace-0.1.0.tgz"
+npm run e2e
+node tests/standalone.e2e.js
 ```
 
 The test boots two real DSH Web hosts and two isolated browser contexts. A local deterministic model endpoint drives the DSH approval and tool calls without using personal model credentials. It checks pairing, editing, mentions, pinned experiment evidence, issue creation, chat resumption, board controls, revocation, Office downloads, ownership transfer and recovery from a slow host. It uses loopback unless `TEAMSPACE_TEST_HOST` names an address on this machine. Never publish `.tmp/` or raw test logs.
+
+The standalone test starts the server from the tarball. Three DSH profiles verify initial ownership, a second device for the same person, an independent coworker, selective access, mentions, automatic reconnection after restart, and device revocation.
 
 Use a dedicated test machine for an actual cross-device trial. Verify that the second computer receives the change, cannot open somebody else's local chat and loses access after revocation. Please identify which OS and DSH versions were exercised.
 

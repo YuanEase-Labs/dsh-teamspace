@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest, macos-26-intel]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,10 +63,11 @@ jobs:
           DSH_MARKET_PARSER="$RUNNER_TEMP/harness/node_modules/@deepseek-ai/dsh-plugin-market-index/lib/index.js" node tests/market.js
           echo "$RUNNER_TEMP/harness/node_modules/.bin" >> "$GITHUB_PATH"
           ./node_modules/.bin/playwright install --with-deps chromium --only-shell
-      - name: Install the archive into two isolated DSH Web profiles
+      - name: Test DSH collaboration with embedded and standalone hosts
         run: |
           export DSH_SPEC="$(realpath dist/dsh-teamspace-*.tgz)"
           npm run e2e
+          node tests/standalone.e2e.js
 
   desktop-windows:
     name: Windows Desktop CLI / offline ZIP
