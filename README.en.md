@@ -1,5 +1,7 @@
 # YuanEase Teamspace for DeepSeek Harness
 
+[Illustrated guide in Chinese](docs/guide.md) · [Download the PDF](docs/Teamspace-guide.zh-CN.pdf) · [LAN deployment](docs/hosting.md#server)
+
 [Download the installer](https://github.com/YuanEase-Labs/dsh-teamspace/releases/latest/download/YuanEase-Teamspace.zip) · [Release notes and checksums](https://github.com/YuanEase-Labs/dsh-teamspace/releases/latest) · [简体中文](README.md)
 
 Share a library, test an idea, and turn it into an issue inside DeepSeek Harness. Teammates can ask for an update from the issue. The person doing the work can return to the exact local conversation. The team hub does not need a copy of that chat.
