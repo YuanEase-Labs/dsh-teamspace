@@ -58,7 +58,32 @@ export class Device {
     const local = this.config
     check(local,'请先在团队空间创建或配对主机',409,'setup')
     if (this.startError) throw this.startError
-    const result = await send({...local.server,token:local.token},input,signal)
+    const target = {...local.server,token:local.token}
+    // The DSH session ID only crosses the local owner route. A host sees opaque per-device links.
+    if(input.op==='session.bind'||input.op==='session.unbind') {
+      const bind=input.op==='session.bind'
+      const sessionId=bind?word(input.sessionId,'会话编号',200):null
+      check(!this.busy,'请稍后再试',409)
+      this.busy=true
+      try {
+        const {id,linkId}=await send(target,{op:input.op,id:word(input.id,'任务编号')},signal)
+        check(typeof id==='string' && /^[a-f0-9-]{36}$/.test(id),'无效的任务编号')
+        const sessions={...local.sessions}
+        if(bind) sessions[id]={linkId,sessionId}
+        else delete sessions[id]
+        this.save({...local,sessions})
+        return {id,linked:bind}
+      } finally { this.busy=false }
+    }
+    const {sessionId:unused,...payload}=input
+    const result = await send(target,payload,signal)
+    if(input.op==='get' && result.kind==='issue') {
+      const entry=local.sessions?.[result.id]
+      result.bindings=result.bindings.map(({memberId,localLink})=>{
+        const localDevice=Boolean(localLink) && memberId===local.memberId
+        return {memberId,local:localDevice,sessionId:localDevice&&entry?.linkId===localLink?entry.sessionId:undefined}
+      })
+    }
     if(input.op==='invite') return encodeInvite(local.server,result,!!input.personal)
     return result
   }

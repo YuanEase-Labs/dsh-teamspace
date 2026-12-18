@@ -48,6 +48,9 @@ export class Workspace {
         version INTEGER NOT NULL, archived INTEGER NOT NULL DEFAULT 0);
       CREATE INDEX IF NOT EXISTS by_library ON items(libraryId,updatedAt);
       CREATE INDEX IF NOT EXISTS by_project ON items(projectId,kind);
+      CREATE TABLE IF NOT EXISTS bindings (
+        issueId TEXT NOT NULL REFERENCES items(id), deviceId TEXT NOT NULL REFERENCES devices(id),
+        linkId TEXT UNIQUE NOT NULL, PRIMARY KEY(issueId,deviceId));
       CREATE TABLE IF NOT EXISTS revisions (
         itemId TEXT NOT NULL REFERENCES items(id), version INTEGER NOT NULL,
         title TEXT NOT NULL, body TEXT NOT NULL, details TEXT NOT NULL,
@@ -92,7 +95,14 @@ export class Workspace {
     const id=old?.id??uid()
     if (!old) this.db.run('INSERT INTO libraries VALUES(?,?,?,?,?,1,?)',id,title,teamRole,me.id,JSON.stringify(entries),now())
     else this.db.run('UPDATE libraries SET title=?,teamRole=?,grants=?,version=version+1 WHERE id=?',title,teamRole,JSON.stringify(entries),id)
-    return showLibrary(this.library(me,id),me.id)
+    const saved=this.library(me,id)
+    if(old) {
+      for(const member of this.db.members()) {
+        if(levels.indexOf(role(saved,member.id))<levels.indexOf('comment'))
+          this.db.run('DELETE FROM bindings WHERE issueId IN (SELECT id FROM items WHERE libraryId=?) AND deviceId IN (SELECT id FROM devices WHERE memberId=?)',id,member.id)
+      }
+    }
+    return showLibrary(saved,me.id)
   }
   item(me,id,minimum='view',kind) {
     const row=present(this.db.one('SELECT * FROM items WHERE id=? OR identifier=?',word(id,'内容编号'),id))
@@ -143,7 +153,21 @@ export class Workspace {
       const prior=present(this.db.one('SELECT * FROM revisions WHERE itemId=? AND version=?',item.id,input.version))
       Object.assign(item,prior,{details:JSON.parse(prior.details)})
     }
-    return {...item,access:role(lib,me.id),history,comments}
+    const bindings = item.kind==='issue' ? this.db.all(
+      'SELECT d.memberId,CASE WHEN b.deviceId=? THEN b.linkId END AS localLink FROM bindings b '+
+      'JOIN devices d ON b.deviceId=d.id JOIN members m ON m.id=d.memberId '+
+      'WHERE b.issueId=? AND d.revoked IS NULL AND m.revoked IS NULL ORDER BY b.rowid',me.deviceId,item.id):undefined
+    return {...item,access:role(lib,me.id),history,comments,bindings}
+  }
+  link(me,input) {
+    const issue=this.item(me,input.id,'comment','issue')
+    if(input.op==='session.unbind') {
+      present(this.db.run('DELETE FROM bindings WHERE issueId=? AND deviceId=?',issue.id,me.deviceId).changes)
+      return {id:issue.id}
+    }
+    const linkId=uid()
+    this.db.run('INSERT INTO bindings VALUES(?,?,?) ON CONFLICT(issueId,deviceId) DO UPDATE SET linkId=excluded.linkId',issue.id,me.deviceId,linkId)
+    return {id:issue.id,linkId}
   }
   list(me, input = {}) {
     const query = word(input.query??'','搜索词',200,true).toLowerCase()
@@ -210,6 +234,7 @@ export class Workspace {
       case 'get':return this.get(me,input)
       case 'search':return this.list(me,input)
       case 'comment':return this.comment(me,input)
+      case 'session.bind':case 'session.unbind':return this.link(me,input)
       case 'inbox':return this.inbox(me)
       case 'read':{
         const id=word(input.id,'消息编号')
