@@ -1,5 +1,6 @@
 import { check, choice, now, present, requireAccess, textBody, uid, word } from './common.js'
 
+import { sourceFile,readSource } from './files.js'
 import { projectAction } from './projects.js'
 
 const levels = ['none','view','comment','edit','owner']
@@ -48,6 +49,8 @@ export class Workspace {
         version INTEGER NOT NULL, archived INTEGER NOT NULL DEFAULT 0);
       CREATE INDEX IF NOT EXISTS by_library ON items(libraryId,updatedAt);
       CREATE INDEX IF NOT EXISTS by_project ON items(projectId,kind);
+      CREATE TABLE IF NOT EXISTS originals (
+        itemId TEXT PRIMARY KEY REFERENCES items(id), bytes BLOB NOT NULL);
       CREATE TABLE IF NOT EXISTS bindings (
         issueId TEXT NOT NULL REFERENCES items(id), deviceId TEXT NOT NULL REFERENCES devices(id),
         linkId TEXT UNIQUE NOT NULL, PRIMARY KEY(issueId,deviceId));
@@ -133,8 +136,13 @@ export class Workspace {
   saveDoc(me,input) {
     const old=input.id?this.item(me,input.id,'edit','doc'):null
     if (old) current(old,input.version)
-    return this.save(me,'doc',{old,libraryId:input.libraryId,title:input.title??old?.title,
-      body:input.body??old?.body??'',details:old?.details})
+    else this.library(me,input.libraryId,'edit')
+    check(!old||input.source===undefined,'文档原件不可覆盖，请另行导入',409)
+    const original=input.source===undefined?null:sourceFile(input.source)
+    const row=this.save(me,'doc',{old,libraryId:input.libraryId,title:input.title??old?.title,
+      body:input.body??old?.body??'',details:original?{file:original.meta}:old?.details})
+    if(original)this.db.run('INSERT INTO originals VALUES(?,?)',row.id,original.bytes)
+    return row
   }
   restore(me,input) {
     const old=this.item(me,input.id,'edit','doc')
@@ -229,6 +237,7 @@ export class Workspace {
       case 'library.create':case 'library.share':return this.updateLibrary(me,input)
       case 'idea.save':case 'idea.convert':case 'project.save':case 'issue.save':
         return projectAction(this,me,input,current)
+      case 'file.read':case 'file.info':return readSource(this,me,input)
       case 'doc.save':return this.saveDoc(me,input)
       case 'doc.restore':return this.restore(me,input)
       case 'get':return this.get(me,input)

@@ -305,7 +305,16 @@ export function ItemEditor({
     idea = kind === 'idea',
     project = kind === 'project',
     issue = kind === 'issue'
-  const label = idea ? '待解决的问题' : doc ? '正文' : project ? '项目目标' : '任务描述'
+  const sourceName = seed?.source?.name || item?.details?.file?.name
+  const label = idea
+    ? '待解决的问题'
+    : doc
+      ? sourceName
+        ? '协作笔记'
+        : '正文'
+      : project
+        ? '项目目标'
+        : '任务描述'
   const loadLatest = () =>
     run(async () => {
       const live = await call('get', { id: item.id })
@@ -334,6 +343,7 @@ export function ItemEditor({
                 'ease',
               ]
       const args = { id: item?.id, version: form.version, title: form.title, body: form.body }
+      if (!item && doc && seed?.source) args.source = seed.source
       if (!item && !issue) args.libraryId = lib.id
       for (const key of keys) args[key] = form[key]
       const row = await call(kind + '.save', args)
@@ -411,6 +421,12 @@ export function ItemEditor({
         <div className="ye-note">
           {lib.title} {issue && ' / ' + selected?.title} {item && ' · v' + form.version}
         </div>
+        {sourceName && (
+          <div className="ye-panel">
+            原件 · {sourceName}
+            <p className="ye-note">协作笔记可编辑，原件将保留。</p>
+          </div>
+        )}
         <div className="ye-row ye-topfields">
           <Field name="标题">
             <Input

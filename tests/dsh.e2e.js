@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { wordFixture } from './office-fixture.js'
 import { chromium } from 'playwright'
 import { testHost, until, freePort } from './dsh-host.js'
 const browser = await chromium.launch()
@@ -9,7 +10,8 @@ try {
   const a = await testHost(browser, cleanup, 'admin')
   clients.push(a)
   mkdirSync('.tmp/screens', { recursive: true })
-  const shot = (client, name) => client.page.screenshot({ path: '.tmp/screens/' + name + '.png' })
+  const shot = (client, name) =>
+    client.page.screenshot({ path: '.tmp/screens/' + name + '.png', animations: 'disabled' })
   await a.page.getByRole('heading', { name: '创建团队空间' }).waitFor()
   await a.field('主机地址').selectOption('127.0.0.1')
   await shot(a, 'welcome')
@@ -94,7 +96,37 @@ try {
   assert.ok(issue.details.ideaId)
   await a.button('返回').click()
   await a.text('QC-1').waitFor()
+  const admin = (await a.api('overview')).me.id
+  const teammate = issue.details.assignee
+  for (const [title, status, assignee, priority] of [
+    ['评估其他工位改造成本', 'backlog', null, 'low'],
+    ['更新换型作业指导书', 'todo', admin, 'medium'],
+    ['确认新夹具定位公差', 'in_progress', admin, 'high'],
+    ['等待供应商确认交期', 'blocked', teammate, 'urgent'],
+    ['记录十次换型时间', 'done', teammate, 'medium'],
+    ['首件尺寸复核', 'done', admin, 'medium'],
+  ])
+    await a.api('issue.save', { projectId: issue.projectId, title, status, assignee, priority })
+  await a.text('首件尺寸复核').waitFor({ timeout: 16000 })
   await shot(a, 'board')
+  const type = await a.page.locator('.ye-nav nav button').evaluateAll((nodes) =>
+    nodes.map((n) => {
+      const s = getComputedStyle(n)
+      return [s.fontFamily, s.fontSize, s.fontWeight, s.lineHeight, n.getBoundingClientRect().top]
+    }),
+  )
+  console.log('DSH navigation typography', type[0])
+  assert.equal(
+    new Set(type.map(([family, size, , line, top]) => JSON.stringify([family, size, line, top]))).size,
+    1,
+  )
+  await a.page.emulateMedia({ colorScheme: 'dark' })
+  await a.page.setViewportSize({ width: 980, height: 720 })
+  await a.page.waitForTimeout(400)
+  await shot(a, 'board-narrow')
+  assert.ok(await a.page.locator('.ye-space').evaluate((n) => n.scrollWidth <= n.clientWidth + 1))
+  await a.page.setViewportSize({ width: 1440, height: 920 })
+  await a.page.emulateMedia({ colorScheme: 'light' })
   console.log(
     'PASS · pinned document evidence, experiment validation, create project, convert once and assign QC-1',
   )
@@ -157,7 +189,7 @@ try {
     'issue status from list',
   )
   await b.page.getByRole('tab', { name: '看板' }).click()
-  await b.page.locator('.ye-task').first().dragTo(b.page.locator('.ye-col.ye-in_progress'))
+  await b.page.locator('.ye-task').filter({ hasText: 'QC-1' }).dragTo(b.page.locator('.ye-col.ye-in_progress'))
   await until(
     () => a.api('get', { id: 'QC-1' }),
     (i) => i.details.status === 'in_progress',
@@ -185,6 +217,30 @@ try {
   await b.text('复测阈值 8 分钟').waitFor({ state: 'hidden', timeout: 16000 })
   assert.equal((await b.api('search', { query: '内部阈值' })).items.length, 0)
   console.log('PASS · board drag, list status, comment-only access and removal of open document after revocation')
+  await a.field('当前资料库').selectOption({ label: '团队共享' })
+  const fixture = wordFixture(a.home)
+  await a.page.locator('.ye-space input[type=file]').setInputFiles(fixture)
+  await a.field('协作笔记').fill('请核对试验工位和抽样数据。')
+  await a.button('保存文档').click()
+  await a.button('预览原件').click()
+  const image = dialog(a).locator('.ye-preview img').first()
+  await image.waitFor({ timeout: 30000 })
+  assert.ok(
+    await image.evaluate(async (n) => {
+      await n.decode()
+      return n.naturalWidth > 200
+    }),
+  )
+  await shot(a, 'original')
+  await dialog(a).getByRole('button', { name: '关闭' }).click()
+  await b.text('试验报告').click({ timeout: 16000 })
+  await b.text('请核对试验工位和抽样数据。').waitFor()
+  const download = b.page.waitForEvent('download')
+  await b.button('下载原件').click()
+  const saved = await download
+  assert.equal(saved.suggestedFilename(), fixture.name)
+  assert.deepEqual(readFileSync(await saved.path()), fixture.buffer)
+  console.log('PASS · Office source import, DSH preview, notes and byte-identical download on a second client')
   assert.deepEqual([...a.errors, ...b.errors], [])
 } catch (e) {
   for (const [i, c] of clients.entries()) {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Original } from './original.jsx'
 import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   Button,
@@ -587,6 +588,7 @@ export function Detail(props) {
             <Avatar name={member(team, item.updatedBy)} />
             {member(team, item.updatedBy)} · {when(item.updatedAt)} 更新 · {roles[item.access]}
           </div>
+          {doc && item.details.file && <Original item={item} />}
           <DocumentText body={item.body} />
           <Links {...props} item={item} />
         </article>

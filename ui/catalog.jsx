@@ -1,3 +1,4 @@
+import { importDocument } from './original.jsx'
 import { useEffect, useState, useRef } from 'react'
 import {
   Button,
@@ -105,19 +106,21 @@ function ImportFile({ create }) {
     event.target.value = ''
     if (!file) return
     run(async () => {
-      if (file.size > 2000000 || !/\.(md|txt|markdown|csv)$/i.test(file.name))
-        throw Error('请选择 2 MB 以内的 Markdown、TXT 或 CSV 文件。')
-      const body = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
-      if (body.length > 500000 || body.includes('\0')) throw Error('请导入不超过 50 万字的 UTF-8 文本。')
-      create('doc', { seed: { title: file.name.replace(/\.[^.]+$/, '').slice(0, 180), body } })
+      create('doc', { seed: await importDocument(file) })
     })
   }
   return (
     <>
       {error && <ErrorLine error={error} />}
-      <input hidden ref={input} type="file" accept=".md,.markdown,.txt,.csv" onChange={read} />
+      <input
+        hidden
+        ref={input}
+        type="file"
+        accept=".md,.markdown,.txt,.csv,.pdf,.docx,.xlsx,.pptx"
+        onChange={read}
+      />
       <Button variant="outline" icon={<Upload size={16} />} onClick={() => input.current?.click()}>
-        导入文本
+        导入文件
       </Button>
     </>
   )

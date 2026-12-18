@@ -256,3 +256,14 @@
     flex-wrap: wrap;
   }
 }
+
+.ye-original {
+  margin: 0 0 18px;
+}
+.ye-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--ye-line);
+  background: white;
+}
