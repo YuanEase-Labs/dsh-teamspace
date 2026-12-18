@@ -1,0 +1,72 @@
+{
+  "name": "dsh-teamspace",
+  "version": "0.1.0",
+  "description": "YuanEase Teamspace • Shared documents, experiments and issues for small teams on DeepSeek Harness",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "yuanease",
+    "self-hosted",
+    "collaboration"
+  ],
+  "license": "Apache-2.0",
+  "author": "YuanEase Labs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YuanEase-Labs/dsh-teamspace.git"
+  },
+  "homepage": "https://github.com/YuanEase-Labs/dsh-teamspace",
+  "type": "module",
+  "main": "./src/plugin.js",
+  "bin": {
+    "dsh-teamspace": "bin/teamspace.js"
+  },
+  "exports": {
+    ".": "./src/plugin.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "cordis.patch.yml",
+    "src",
+    "lib",
+    "icon.svg",
+    "locale",
+    "README.en.md",
+    "SECURITY.md",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": ">=0.3.0-rc.4 <0.4.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-primitives",
+        "@deepseek-ai/dsh-client-connection"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node --test tests/*.test.js",
+    "e2e": "node tests/dsh.e2e.js",
+    "start": "node bin/teamspace.js serve"
+  },
+  "dependencies": {
+    "selfsigned": "5.5.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1"
+  }
+}
