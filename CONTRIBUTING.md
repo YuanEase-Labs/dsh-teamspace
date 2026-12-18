@@ -26,6 +26,8 @@ node tests/packed.js
 
 The build creates `dist/YuanEase-Teamspace.zip`, an offline plugin tarball and `dist/SHA256SUMS`. The tarball has no install-time scripts or dependencies. The certificate library is bundled with its license notices. Setting `DSH_DESKTOP_CLI` to the absolute path of the Desktop launcher also tests repeated installs in a fresh temporary desktop profile.
 
+A manual **Teamspace CI** run also passes the Linux-built ZIP to a temporary Windows runner. It checks the pinned official Windows Desktop installer digest and signature, extracts its runtime, and runs the real offline installer twice against an isolated profile with a non-ASCII path. This verifies the Desktop CLI, not a graphical Windows session. Update the version, URL and SHA-512 in `tests/desktop-windows.ps1` together when updating the tested Harness build.
+
 ## Two-client acceptance
 
 Install the pinned DSH CLI and pnpm into a test-only directory or point `DSH_BIN` at the Desktop CLI. Set `DSH_SPEC` to an absolute path to test the release tarball. Omitting the variable tests the local checkout.
