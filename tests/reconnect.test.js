@@ -5,14 +5,14 @@ import { startHub } from '../src/network.js'
 import { join as path } from 'node:path'
 
 test('A host can change port without losing data. Paired members follow manually, retaining the original certificate', async (t) => {
-  const { host, join, dir } = await team(t)
+  const { host, join, dir, defer } = await team(t)
   const member = await join('小陶')
   const original = await host('status')
   const { me, libraries } = await member('overview')
   const doc = await member('doc.save', { libraryId: libraries[0].id, title: '设备记录' })
   await denied(host('relocate', { host: '0.0.0.0', port: 42331 }), 400)
   const other = await startHub({ dir: path(dir, 'other'), team: 'Other', port: 0 })
-  t.after(() => other.close())
+  defer(() => other.close())
   await denied(host('relocate', { host: original.host, port: other.info.port }), 409)
   assert.equal((await host('get', { id: doc.id })).title, doc.title)
   await denied(member('relocate', { host: original.host, port: other.info.port }), 502)

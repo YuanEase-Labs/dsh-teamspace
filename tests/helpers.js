@@ -7,9 +7,18 @@ import assert from 'node:assert/strict'
 export function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'teamspace-test-'))
   const open = new Set()
+  // Node runs after hooks in registration order. Close every SQLite handle
+  // before removing the fixture directory, including on a failed assertion.
+  const cleanup = []
+  const defer = (close) => cleanup.push(close)
   t.after(async () => {
-    for (const client of open) await client.stop()
-    rmSync(dir, { force: true, recursive: true })
+    const results = await Promise.allSettled([
+      ...Array.from(open, (client) => client.stop()),
+      ...cleanup.map(async (close) => close()),
+    ])
+    rmSync(dir, { force: true, recursive: true, maxRetries: 5 })
+    const errors = results.filter((r) => r.status === 'rejected').map((r) => r.reason)
+    if (errors.length) throw new AggregateError(errors, 'Failed to close test resources')
   })
   const client = async (id) => {
     const tools = new Map()
@@ -63,11 +72,11 @@ export function fixture(t) {
     open.add(request)
     return request
   }
-  return { client, dir }
+  return { client, dir, defer }
 }
 
 export async function team(t) {
-  const { client, dir } = fixture(t)
+  const { client, dir, defer } = fixture(t)
   const host = await client('host')
   await host('create', { name: '李工', team: '精密制造小组', host: '127.0.0.1', port: 0 })
   const join = async (name, device = name) => {
@@ -76,7 +85,7 @@ export async function team(t) {
     await member('join', { name, invite })
     return member
   }
-  return { host, join, client, dir }
+  return { host, join, client, dir, defer }
 }
 export async function denied(promise, status = 403) {
   await assert.rejects(promise, (e) => e.status === status)

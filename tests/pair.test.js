@@ -28,13 +28,11 @@ import { readFileSync } from 'node:fs'
 import { team } from './helpers.js'
 
 test('Forged destination cannot receive a pairing ticket. Tickets expire and can be cancelled.', async (t) => {
-  const { client, dir } = fixture(t)
+  const { client, dir, defer } = fixture(t)
   const a = await startHub({ dir: pathJoin(dir, 'a'), team: 'A', port: 0 })
+  defer(() => a.close())
   const b = await startHub({ dir: pathJoin(dir, 'b'), team: 'B', port: 0 })
-  t.after(async () => {
-    await a.close()
-    await b.close()
-  })
+  defer(() => b.close())
   const invite = a.bootstrap().invite
   const { ticket, ...target } = readInvite(invite)
   await denied(send(target, { op: 'overview' }), 401)

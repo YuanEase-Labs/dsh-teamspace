@@ -12,7 +12,7 @@ import { startHub } from '../src/network.js'
 const script = resolve('bin/teamspace.js')
 const args = ['--host', '127.0.0.1', '--port', '0', '--team', '工艺组']
 test('Dedicated host, short-lived bootstrap, an online backup and a pinned restore', async (t) => {
-  const { client, dir } = fixture(t)
+  const { client, dir, defer } = fixture(t)
   const base = join(dir, 'nuc'),
     out = join(dir, 'snapshot'),
     code = join(base, 'first-pairing.txt')
@@ -22,7 +22,7 @@ test('Dedicated host, short-lived bootstrap, an online backup and a pinned resto
   let log = ''
   for (const channel of [child.stdout, child.stderr]) channel.on('data', (b) => (log += b.toString()))
   const stopped = once(child, 'exit')
-  t.after(async () => {
+  defer(async () => {
     if (child.exitCode === null && !child.signalCode) child.kill()
     await stopped
   })
@@ -48,7 +48,7 @@ test('Dedicated host, short-lived bootstrap, an online backup and a pinned resto
   child.kill()
   await stopped
   const restored = await startHub({ dir: out, host, port: 0 })
-  t.after(() => restored.close())
+  defer(() => restored.close())
   assert.equal(restored.info.pin, pin)
   await admin('relocate', { host, port: restored.info.port })
   assert.equal((await admin('get', { id: doc.id })).body, '已保存')
