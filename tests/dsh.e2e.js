@@ -68,6 +68,27 @@ try {
   console.log('PASS · create, mention, inbox, second member edit and first member live refresh')
   const dialog = (c) => c.page.getByRole('dialog').last()
   const heading = (c, name) => c.page.getByRole('heading', { name, exact: true })
+  await a.button('编辑文档').click()
+  await b.button('编辑文档').click()
+  const localDraft = '三组换型时间为 8 分 40 秒。'
+  const partnerDraft = '二组换型时间为 9 分钟，已复核。'
+  await a.field('正文').fill(localDraft)
+  await b.field('正文').fill(partnerDraft)
+  await b.button('保存文档').click()
+  await dialog(b).waitFor({ state: 'hidden' })
+  await a.button('保存文档').click()
+  await a.button('对比最新版').click()
+  await dialog(a).getByText(partnerDraft, { exact: false }).waitFor()
+  assert.equal(await a.field('正文').inputValue(), localDraft)
+  assert.equal(await dialog(a).getByText('保存中…').count(), 0)
+  await shot(a, 'compare-document')
+  await a.button('保留我的草稿继续编辑').click()
+  await a.field('正文').fill(partnerDraft + '\n\n' + localDraft)
+  await a.field('正文').press('Control+Enter')
+  await dialog(a).waitFor({ state: 'hidden' })
+  await b.text(localDraft).waitFor({ timeout: 16000 })
+  await b.text(partnerDraft).waitFor()
+  console.log('PASS · concurrent document edits show both drafts and a deliberate merge reaches both readers')
   await a.button('基于文档提方案').click()
   await a.field('标题').fill('快换定位销')
   await a.field('待解决的问题').fill('人工找正耗时长，换型时间仍超出目标。')
@@ -132,12 +153,35 @@ try {
   )
   await b.button('收件箱').click()
   await b.text('快换定位销').click({ timeout: 16000 })
+  await a.text('快换定位销').click()
+  await a.button('编辑任务').click()
+  const issueNote = '换型后请补充首件的尺寸记录。'
+  const newBody = issue.body + '\n\n' + issueNote
+  await a.field('任务描述').fill(newBody)
   await b.field('任务状态').selectOption('in_progress')
   await until(
     () => a.api('get', { id: 'QC-1' }),
     (i) => i.details.status === 'in_progress',
     'issue status change',
   )
+  await a.button('保存任务').click()
+  await a.button('对比最新版').click()
+  const summary = dialog(a).locator('.ye-comparison')
+  await summary.waitFor()
+  const fields = await summary.innerText()
+  assert.match(fields, /状态\s*·\s*进行中/)
+  assert.match(fields, /负责人\s*·\s*周工/)
+  assert.doesNotMatch(fields, /\[object Object\]|in_progress|assignee|ideaId/)
+  await shot(a, 'compare-issue')
+  await a.button('保留我的草稿继续编辑').click()
+  assert.equal(await a.field('任务描述').inputValue(), newBody)
+  assert.equal(await dialog(a).getByLabel('状态', { exact: true }).inputValue(), 'in_progress')
+  await a.button('保存任务').click()
+  await dialog(a).waitFor({ state: 'hidden' })
+  await b.text(issueNote).waitFor({ timeout: 16000 })
+  assert.equal((await b.api('get', { id: 'QC-1' })).details.status, 'in_progress')
+  await a.button('返回').click()
+  console.log('PASS · saving a local task edit preserves a teammate’s concurrent status change')
   b.model.calls.push(
     { name: 'teamspace_read', args: { id: 'QC-1' } },
     { name: 'teamspace_bind', args: { id: 'QC-1' } },
