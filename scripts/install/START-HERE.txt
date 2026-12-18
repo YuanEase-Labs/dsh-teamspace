@@ -1,0 +1,21 @@
+YuanEase Teamspace  __VERSION__  ·  内网团队协作
+https://github.com/YuanEase-Labs/dsh-teamspace
+
+安装到每一台 DeepSeek Harness 桌面客户端
+1. 使用 DeepSeek Harness 0.3.0-rc.4 或兼容的 0.3 版本。启动一次并完全退出。
+   macOS 按 ⌘Q。Windows 请从托盘退出，不要只关闭窗口。
+2. 完整解压 ZIP，保留同目录的 .tgz。双击 Install-macOS.command 或 Install-Windows.cmd。
+   Linux 在安装包目录运行 sh Install-Linux.sh。非标准路径可指定 DSH_DESKTOP_CLI。
+3. 重新打开 DSH，点左侧「团队空间」。只在一台常开电脑上创建团队，选择它的内网地址。
+   「成员与连接」里的「邀请新成员」会生成 10 分钟内有效的一次性配对码。
+   其他人选择「配对已有空间」。同一人换电脑，请用「配对我的设备」生成的专用码。
+
+安装程序仅调用 DSH 的插件管理命令，无需管理员权限。请从官方仓库的 Releases 下载并核对 SHA256SUMS。
+如系统限制运行脚本，请勿关闭系统安全功能。可将 .tgz 存放在固定目录，手工使用内置 CLI
+执行 dsh plugin --profile desktop add --offline 加包的绝对路径。详情和卸载方法见仓库 README。
+插件不会更改模型提供商。向 DSH 提问时，相关内容可能随上下文发给你配置的模型。
+团队主机和备份需放在可信设备上。请勿公开转发配对码或将端口映射到公网。
+
+English · Extract the entire ZIP. Start DSH Desktop once, quit fully, then run the installer for your OS.
+Open DSH and select 团队空间 (Teamspace). Keep one host online. Share a separate, single-use invitation with each teammate.
+The interface is in Simplified Chinese. See README.en.md for host setup, privacy and removal.
