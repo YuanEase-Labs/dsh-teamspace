@@ -206,22 +206,23 @@ export function ConnectionForm({ status, onReady, refresh, error, lastMemberDevi
 function Invite({ team, status, refresh }) {
   const { run, error, busy } = useAction()
   const [code, setCode] = useState()
-  const [copied, setCopied] = useState(false)
+  const [copiedId, setCopiedId] = useState()
   const ref = useRef()
   const make = (personal) =>
     run(async () => {
+      // A personal code grants the existing identity. Hide the previous code
+      // immediately, even if generating the next invitation is slow or fails.
+      setCode()
       const fresh = await call('invite', { personal })
       setCode({ ...fresh, personal })
-      setCopied(false)
       await refresh()
     })
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code.invite)
-      setCopied(true)
+      setCopiedId(code.id)
     } catch {
-      ref.current?.select()
-      setCopied(false)
+      if (ref.current?.value === code.invite) ref.current.select()
     }
   }
   const cancel = (id) =>
@@ -230,7 +231,8 @@ function Invite({ team, status, refresh }) {
       if (code?.id === id) setCode()
       await refresh()
     })
-  const active = code && team.invites.some((i) => i.id === code.id)
+  const active = !busy && code && team.invites.some((i) => i.id === code.id)
+  const copied = active && code.id === copiedId
   return (
     <div className="ye-stack">
       {status.host === '127.0.0.1' && (
@@ -246,6 +248,11 @@ function Invite({ team, status, refresh }) {
           配对我的其他设备
         </Button>
       </div>
+      {busy && (
+        <span className="ye-note" role="status">
+          正在更新配对码…
+        </span>
+      )}
       {active && (
         <div className="ye-panel ye-stack">
           <div className="ye-between">

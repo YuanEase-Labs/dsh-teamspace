@@ -39,8 +39,34 @@ try {
   const b = await testHost(browser, cleanup, 'member')
   clients.push(b)
   await a.button('成员与连接').click()
-  await a.button('邀请新成员').click()
+  await a.button('配对我的其他设备').click()
+  await a.text('仅限本人使用').waitFor()
+  const personal = await a.field('一次性配对码').inputValue()
+  assert.ok(personal.endsWith('~D'))
+  const release = Promise.withResolvers()
+  const inviteRequest = (request) =>
+    request.url().endsWith('/api/teamspace') && request.postDataJSON()?.op === 'invite'
+  const slowInvite = async (route) => {
+    if (inviteRequest(route.request())) await release.promise
+    await route.continue().catch(() => {})
+  }
+  await a.page.route('**/api/teamspace', slowInvite)
+  try {
+    await Promise.all([a.page.waitForRequest(inviteRequest, { timeout: 10000 }), a.button('邀请新成员').click()])
+    assert.equal(
+      await a.field('一次性配对码').count(),
+      0,
+      'A personal code must disappear while a teammate invitation is being prepared',
+    )
+    assert.equal(await a.button('复制配对码').count(), 0)
+  } finally {
+    release.resolve()
+    await a.page.unroute('**/api/teamspace', slowInvite)
+  }
+  await a.text('新成员配对码').waitFor()
   const invite = await a.field('一次性配对码').inputValue()
+  assert.ok(invite.endsWith('~M') && invite !== personal)
+  console.log('PASS · changing invitation type immediately hides the previous personal code')
   await b.page.getByRole('tab', { name: '配对已有空间' }).click()
   await b.field('配对码').fill(invite)
   await b.field('成员名').fill('周工')
