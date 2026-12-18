@@ -1,5 +1,7 @@
 import { check, choice, now, present, requireAccess, textBody, uid, word } from './common.js'
 
+import { projectAction } from './projects.js'
+
 const levels = ['none','view','comment','edit','owner']
 const grants = levels.slice(0,-1)
 
@@ -150,6 +152,9 @@ export class Workspace {
     for (const field of ['kind','libraryId','projectId']) {
       if(input[field]) {filters.push(field+'=?'); args.push(word(input[field],'筛选条件'))}
     }
+    for (const field of ['assignee','priority','status']) {
+      if(input[field]) {filters.push("json_extract(details,'$."+field+"')=?"); args.push(word(input[field],'筛选条件'))}
+    }
     if(query) {
       filters.push("instr(lower(title || char(10) || ifnull(identifier,'') || char(10) || body || char(10) || details), ?)>0")
       args.push(query)
@@ -198,6 +203,8 @@ export class Workspace {
   action(me,input) {
     switch(input.op) {
       case 'library.create':case 'library.share':return this.updateLibrary(me,input)
+      case 'idea.save':case 'idea.convert':case 'project.save':case 'issue.save':
+        return projectAction(this,me,input,current)
       case 'doc.save':return this.saveDoc(me,input)
       case 'doc.restore':return this.restore(me,input)
       case 'get':return this.get(me,input)
