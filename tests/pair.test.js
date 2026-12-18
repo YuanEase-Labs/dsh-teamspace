@@ -35,6 +35,7 @@ test('Forged destination cannot receive a pairing ticket. Tickets expire and can
   const invite = a.bootstrap().invite
   const {ticket,...target}=readInvite(invite)
   await denied(send(target,{op:'overview'}),401)
+  await denied(send({...target,pin:b.info.pin},{op:'join',ticket,name:'橙子'}),502)
   await denied(send({...target,port:b.info.port},{op:'join',ticket,name:'橙子'}),502)
   await denied(send({...target,host:'203.0.113.2'},{op:'join',ticket,name:'橙子'}),400)
   const admin=await client('admin')

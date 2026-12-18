@@ -77,7 +77,7 @@ export function saveSettings(path, value) {
 export function failure(e) {
   if (e instanceof Failure) return e
   if (e.code === 'EADDRINUSE') return new Failure(409, 'port_in_use', '端口已占用，请选择其他端口')
-  if (['ERR_TLS_CERT_ALTNAME_INVALID','CERT_HAS_EXPIRED','DEPTH_ZERO_SELF_SIGNED_CERT','UNABLE_TO_VERIFY_LEAF_SIGNATURE','SELF_SIGNED_CERT_IN_CHAIN'].includes(e.code)) {
+  if (['ERR_TLS_CERT_ALTNAME_INVALID','CERT_HAS_EXPIRED','CERT_NOT_YET_VALID','CERT_SIGNATURE_FAILURE','UNABLE_TO_GET_ISSUER_CERT_LOCALLY','DEPTH_ZERO_SELF_SIGNED_CERT','UNABLE_TO_VERIFY_LEAF_SIGNATURE','SELF_SIGNED_CERT_IN_CHAIN'].includes(e.code)) {
     return new Failure(502,'identity','无法验证主机证书，请核对邀请和系统时间')
   }
   if (/^(ECONN|EHOST|ENET|ETIMEDOUT|EADDRNOTAVAIL|ERR_SSL|ERR_TLS)/.test(e.code) || e.name === 'TimeoutError' || e.name === 'AbortError') {

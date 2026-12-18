@@ -4,7 +4,7 @@ import { checkServerIdentity } from 'node:tls'
 import { join } from 'node:path'
 import { once } from 'node:events'
 import { Store } from './store.js'
-import { Failure, check, directory, endpoint, errorBody, failure, isLAN, readSettings, saveSettings, word } from './common.js'
+import { Failure, check, digest, directory, endpoint, errorBody, failure, isLAN, readSettings, saveSettings, word } from './common.js'
 
 const servername = 'teamspace.lan'
 const maxRequest = 12 * 1024 * 1024
@@ -15,10 +15,18 @@ async function identity(dir) {
   const existing = readSettings(file)
   if (existing) return existing
   const {default:selfsigned} = await import('selfsigned')
-  const pems = await selfsigned.generate([{name:'commonName',value:servername}],{
-    keyType:'ec',curve:'P-256',algorithm:'sha256',
+  // Electron's TLS implementation requires a CA trust anchor. Only this host key persists.
+  const base = {keyType:'ec',curve:'P-256',algorithm:'sha256',
     notBeforeDate:new Date(Date.now() - 300000),
-    notAfterDate:new Date(Date.now() + 5 * 365 * 86400000),
+    notAfterDate:new Date(Date.now() + 5 * 365 * 86400000)}
+  const root = await selfsigned.generate([{name:'commonName',value:'Teamspace local issuer'}],{
+    ...base,extensions:[
+      {name:'basicConstraints',cA:true,critical:true,pathLenConstraint:0},
+      {name:'keyUsage',keyCertSign:true,cRLSign:true,critical:true}
+    ]
+  })
+  const pems = await selfsigned.generate([{name:'commonName',value:servername}],{
+    ...base,ca:{cert:root.cert,key:root.private},
     extensions:[
       {name:'basicConstraints', cA:false,critical:true},
       {name:'keyUsage',digitalSignature:true,critical:true},
@@ -26,26 +34,26 @@ async function identity(dir) {
       {name:'subjectAltName',altNames:[{type:2,value:servername}]}
     ]
   })
-  const pair = {cert:pems.cert,key:pems.private}
+  const pair = {cert:pems.cert,key:pems.private,issuer:root.cert}
   saveSettings(file,pair)
   return pair
 }
 
-// A code transports a self-signed leaf as a private trust anchor. No trust store changes.
+// Invites carry a dedicated trust anchor plus a pin for one exact host certificate. No trust store changes.
 export function encodeInvite(hostInfo, {ticket,expires,id}, personal=false) {
-  const {host,port,cert} = hostInfo
-  const der = new X509Certificate(cert).raw.toString('base64url')
-  return {id,expires,invite:['YTS1',host,port,der,ticket,personal?'D':'M'].join('~')}
+  const {host,port,ca,pin} = hostInfo
+  const der = new X509Certificate(ca).raw.toString('base64url')
+  return {id,expires,invite:['YTS1',host,port,der,pin,ticket,personal?'D':'M'].join('~')}
 }
 export function readInvite(code) {
   try {
     if (typeof code !== 'string' || code.length > 4096) throw invalid()
-    const [v,host,p,encoded,ticket,kind,...extra] = code.trim().split('~')
+    const [v,host,p,encoded,pin,ticket,kind,...extra] = code.trim().split('~')
     if (v!=='YTS1' || extra.length || !/^[DM]$/.test(kind) || !/^\d+$/.test(p) ||
         !/^[\w-]{43}$/.test(ticket) || !/^[\w-]+$/.test(encoded)) throw invalid()
     const cert = new X509Certificate(Buffer.from(encoded,'base64url'))
-    if (!cert.checkHost(servername) || !cert.verify(cert.publicKey) || cert.ca) throw invalid()
-    return {...endpoint(host, Number(p)), cert:cert.toString(),ticket,personal:kind==='D'}
+    if (!cert.ca || !cert.verify(cert.publicKey) || !/^[0-9a-f]{64}$/.test(pin)) throw invalid()
+    return {...endpoint(host, Number(p)), ca:cert.toString(),pin,ticket,personal:kind==='D'}
   } catch { throw invalid() }
 }
 async function bodyOf(stream, max) {
@@ -98,7 +106,7 @@ export async function startHub({dir,host='127.0.0.1',port=47821,team,container=f
   try {
     server.listen(port,container?'0.0.0.0':host)
     await once(server,'listening')
-    const info = {host,port:server.address().port,cert:pair.cert}
+    const info = {host,port:server.address().port,ca:pair.issuer,pin:digest(new X509Certificate(pair.cert).raw)}
     return {
       info, store,
       bootstrap:()=>encodeInvite(info,store.bootstrap()),
@@ -114,20 +122,20 @@ export async function startHub({dir,host='127.0.0.1',port=47821,team,container=f
 
 export async function send(target, data, signal) {
   signal?.throwIfAborted()
-  const {host,port,cert,token} = target
+  const {host,port,ca,pin,token} = target
   endpoint(host,port)
   const bytes = Buffer.from(JSON.stringify(data))
   check(bytes.length<=maxRequest,'数据过大，请分批处理',413)
-  const pin = new X509Certificate(cert).fingerprint256
+  check(ca && pin && /^[0-9a-f]{64}$/.test(pin),'缺少主机验证信息',502,'identity')
   const headers = {'Content-Type':'application/json','Content-Length':bytes.length}
   if (token) headers.Authorization = 'Bearer ' + token
   try {
     return await new Promise((resolve,reject)=>{
       const req = request({
         host,port,servername,path:'/v1/teamspace',method:'POST',agent:false,
-        ca:cert,rejectUnauthorized:true,minVersion:'TLSv1.3',
+        ca,rejectUnauthorized:true,minVersion:'TLSv1.3',
         checkServerIdentity(name,peer) {
-          if (peer.fingerprint256!==pin) return new Failure(502,'identity','主机证书与邀请不匹配')
+          if (!peer.raw || digest(peer.raw)!==pin) return new Failure(502,'identity','主机证书与邀请不匹配')
           return checkServerIdentity(name,peer)
         },
         signal:AbortSignal.any([AbortSignal.timeout(12000),...(signal?[signal]:[])]), headers

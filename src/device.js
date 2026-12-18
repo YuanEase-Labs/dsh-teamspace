@@ -41,8 +41,8 @@ export class Device {
         this.hub = await startHub({dir:this.hubDir,team,...location})
         invite = this.hub.bootstrap().invite
       }
-      const {host,port,cert,ticket} = readInvite(invite)
-      const server = {host,port,cert}
+      const {host,port,ca,pin,ticket} = readInvite(invite)
+      const server = {host,port,ca,pin}
       const device = await send(server,{op:'join',ticket,name:input.name,label:input.label},signal)
       this.save({...device,server,hosting})
       return this.status()
