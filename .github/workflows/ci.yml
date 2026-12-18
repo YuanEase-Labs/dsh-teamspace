@@ -70,7 +70,7 @@ jobs:
           node tests/standalone.e2e.js
 
   desktop-windows:
-    name: Windows Desktop CLI / offline ZIP
+    name: Windows Desktop / offline ZIP and UI
     if: github.event_name == 'workflow_dispatch'
     needs: harness
     runs-on: windows-latest
@@ -83,7 +83,11 @@ jobs:
         with:
           name: offline-desktop
           path: dist
-      - name: Verify the official Desktop runtime and install the packaged plugin twice
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+      - run: npm ci --ignore-scripts
+      - name: Verify the official runtime, install twice and exercise the Windows desktop UI
         shell: pwsh
         run: ./tests/desktop-windows.ps1
 
