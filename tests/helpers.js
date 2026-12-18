@@ -14,10 +14,11 @@ export function fixture(t) {
   const client = async (id) => {
     const tools = new Map()
     const effects = []
-    let route
+    let route,preExecute
     const ctx = {
       connection: {fetch: { register(def) { route = def } }},
       tools: { register(def) { tools.set(def.name,def) } },
+      on(name,fn){ if(name==='tools/pre-execute') preExecute=fn },
       effect(fn) {effects.push(fn())}
     }
     await apply(ctx, {directory: join(dir,id)})
@@ -30,6 +31,14 @@ export function fixture(t) {
       return data
     }
     request.tools = tools
+    request.gate = (name,kind='allow')=>preExecute({name},async()=>({kind}))
+    request.run = async(name,args={},session='this-device-only')=>{
+      const tool=tools.get('teamspace_'+name)
+      assert.ok(tool,'missing native DSH tool teamspace_'+name)
+      const out=await tool.execute(args,{signal:new AbortController().signal,agent:{id:session}})
+      assert.deepEqual(JSON.parse(tool.output.render(args,out)[0].text),out)
+      return out
+    }
     request.stop = async () => { if(open.delete(request)) for(const stop of effects.reverse()) await stop?.() }
     open.add(request)
     return request

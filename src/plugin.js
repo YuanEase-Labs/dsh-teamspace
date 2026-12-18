@@ -1,5 +1,6 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { registerTools } from './tools.js'
 import { Device } from './device.js'
 import { check, errorBody } from './common.js'
 
@@ -8,6 +9,7 @@ export const inject = ['tools', 'connection']
 export async function apply(ctx, config = {}) {
   const root = config.directory || process.env.DSH_TEAMSPACE_HOME || join(process.env.DSH_HOME || join(homedir(),'.dsh'),'yuanease-teamspace')
   const device = await new Device(root).open()
+  registerTools(ctx,device)
   ctx.effect(()=>()=>device.close(),'Teamspace · close server')
   // Exact Connection routes run after DSH's owner-only authentication and origin checks.
   ctx.connection.fetch.register({
