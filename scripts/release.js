@@ -32,9 +32,14 @@ const archive = kit + '.zip'
 
 async function plugin() {
   // Only an explicit set of source files enters the package. No install-time scripts or registry dependencies.
-  for (const folder of ['src', 'lib', 'bin']) mkdirSync(join(stage, folder), { recursive: true })
+  for (const folder of ['src', 'lib', 'bin', 'locale', 'docs']) mkdirSync(join(stage, folder), { recursive: true })
   for (const file of [
     'bin/teamspace.js',
+    'icon.svg',
+    'locale/en.json',
+    'locale/zh.json',
+    'docs/DETAIL.md',
+    'docs/DETAIL.zh.md',
     'lib/client.js',
     'cordis.patch.yml',
     'LICENSE',
@@ -93,7 +98,7 @@ async function plugin() {
   for (const file of result.files)
     assert.match(
       file.path,
-      /^(?:package\.json|cordis\.patch\.yml|README(?:\.en)?\.md|LICENSE|SECURITY\.md|NOTICE|THIRD_PARTY_NOTICES\.txt|lib\/client\.js|src\/[\w-]+\.c?js|bin\/teamspace\.js)$/,
+      /^(?:package\.json|icon\.svg|locale\/(?:en|zh)\.json|docs\/DETAIL(?:\.zh)?\.md|cordis\.patch\.yml|README(?:\.en)?\.md|LICENSE|SECURITY\.md|NOTICE|THIRD_PARTY_NOTICES\.txt|lib\/client\.js|src\/[\w-]+\.c?js|bin\/teamspace\.js)$/,
     )
   assert.ok(result.files.some((f) => f.path === 'src/certificates.cjs'))
 }

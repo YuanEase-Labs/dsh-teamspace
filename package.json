@@ -10,6 +10,7 @@
     "collaboration"
   ],
   "license": "Apache-2.0",
+  "icon": "./icon.svg",
   "author": "YuanEase Labs",
   "repository": {
     "type": "git",
@@ -24,10 +25,15 @@
   "exports": {
     ".": "./src/plugin.js",
     "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
   },
   "files": [
     "bin",
+    "icon.svg",
+    "locale/*.json",
+    "docs/DETAIL*.md",
     "cordis.patch.yml",
     "src",
     "lib",

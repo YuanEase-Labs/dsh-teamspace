@@ -24,6 +24,16 @@ try {
   const root = join(tmp, 'package')
   const metadata = JSON.parse(readFileSync(join(root, 'package.json')))
   assert.equal(metadata.version, expected.version)
+  assert.match(readFileSync(join(root, metadata.icon), 'utf8'), /<svg\b/)
+  for (const [language, title] of [
+    ['zh', '团队空间'],
+    ['en', 'YuanEase Teamspace'],
+  ]) {
+    const { meta } = JSON.parse(readFileSync(join(root, 'locale', language + '.json')))
+    assert.equal(meta.title, title)
+    assert.ok(meta.description)
+    assert.ok(readFileSync(join(root, meta.detail), 'utf8').includes('YuanEase-Labs/dsh-teamspace'))
+  }
   for (const field of ['dependencies', 'devDependencies', 'scripts']) assert.ok(!(field in metadata))
   assert.ok(readFileSync(join(root, 'THIRD_PARTY_NOTICES.txt'), 'utf8').includes('selfsigned '))
   const { Device } = await import(pathToFileURL(join(root, 'src/device.js')))
