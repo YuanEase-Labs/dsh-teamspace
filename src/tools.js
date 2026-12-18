@@ -1,5 +1,6 @@
 import { check } from './common.js'
 import { phases, priorities, states } from './projects.js'
+import { phases as phaseNames, priorities as priorityNames, states as stateNames } from './labels.js'
 
 const str = (description) => ({ type: 'string', description })
 const list = (description) => ({ type: 'array', items: { type: 'string' }, description })
@@ -188,6 +189,40 @@ function projectResult(op, result, offset) {
   return result
 }
 
+function preview(text, limit = 60) {
+  if (typeof text !== 'string') return ''
+  const clean = text.replace(/[\p{Cc}\p{Bidi_Control}\s]+/gu, ' ').trim()
+  return clean.length <= limit ? clean : clean.slice(0, limit) + '…'
+}
+
+// The Desktop approval card may only show the reason. Never stringify arbitrary
+// tool arguments, local session metadata, or the whole workspace into it.
+async function approvalReason(device, exec, label) {
+  const a = exec.arguments
+  if (!a || typeof a !== 'object') return label
+  const view = await device.request({ op: 'overview' }, exec.signal)
+  const describe = (id) => {
+    const row = view.items.find((i) => i.id === id || i.identifier === id)
+    return row ? [row.identifier, preview(row.title)].filter(Boolean).join(' ') : preview(id)
+  }
+  const lines = [label]
+  if (a.id) lines.push(describe(a.id))
+  if (a.projectId) lines.push('项目 ' + describe(a.projectId))
+  if (a.libraryId)
+    lines.push('资料库 ' + preview(view.libraries.find((l) => l.id === a.libraryId)?.title || a.libraryId))
+  if (a.title) lines.push('「' + preview(a.title) + '」')
+  if (a.status) lines.push(stateNames[a.status] || phaseNames[a.status])
+  if (a.priority) lines.push('优先级 ' + priorityNames[a.priority])
+  if (a.assignee !== undefined)
+    lines.push(
+      '负责人 ' +
+        (a.assignee ? preview(view.members.find((m) => m.id === a.assignee)?.name || a.assignee) : '未指派'),
+    )
+  if (a.due !== undefined) lines.push('截止 ' + (preview(a.due) || '未设置'))
+  if (a.body !== undefined) lines.push(preview(a.body, 180) || '清空正文')
+  return preview(lines.filter(Boolean).join(' · '), 400)
+}
+
 export function registerTools(ctx, device) {
   const writes = new Map()
   for (const [suffix, op, description, properties, required = [], approval] of definitions) {
@@ -226,7 +261,7 @@ export function registerTools(ctx, device) {
     async (exec, next) => {
       const decision = await next()
       if (decision.kind !== 'allow' || !writes.has(exec.name)) return decision
-      return { kind: 'ask', reason: writes.get(exec.name) }
+      return { kind: 'ask', reason: await approvalReason(device, exec, writes.get(exec.name)) }
     },
     { prepend: true },
   )

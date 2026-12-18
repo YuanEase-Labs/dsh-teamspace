@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { states, phases } from '../src/labels.js'
 import {
   Button,
   Input,
@@ -63,15 +64,7 @@ export {
 }
 
 export const roles = { none: '无权限', view: '可查看', comment: '可评论', edit: '可编辑', owner: '所有者' }
-export const states = { backlog: '待规划', todo: '待开始', in_progress: '进行中', blocked: '受阻', done: '已完成' }
-export const phases = {
-  draft: '构思中',
-  testing: '验证中',
-  validated: '已验证',
-  dropped: '已搁置',
-  converted: '已转任务',
-}
-export const priorities = { urgent: '紧急', high: '高', medium: '中', low: '低' }
+export { states, phases, priorities } from '../src/labels.js'
 export const kinds = { doc: '文档', idea: '方案', project: '项目', issue: '任务' }
 export const icons = { doc: Folder, idea: Light, project: List, issue: Tasks }
 export const pages = { doc: '资料库', idea: '创新工坊', issue: '项目管理', inbox: '收件箱' }

@@ -44,3 +44,30 @@ test('Writes ask for DSH approval, preserve denials, and do not register members
   }
   for (const name of host.tools.keys()) assert.doesNotMatch(name, /invite|grant|share|device|revoke|join/)
 })
+
+test('The native approval identifies the target and previews only the proposed public change', async (t) => {
+  const { host } = await team(t)
+  const { libraries } = await host('overview')
+  const libraryId = libraries[0].id
+  const project = await host.run('project', { key: 'QA', title: '交付', libraryId })
+  const task = await host.run('issue', { projectId: project.id, title: '计量复测' })
+  const bind = await host.gate('teamspace_bind', 'allow', { id: task.id, sessionId: 'local-chat-id' })
+  assert.match(bind.reason, /QA-1/)
+  assert.match(bind.reason, /计量复测/)
+  assert.doesNotMatch(bind.reason, /local-chat-id/)
+  const doc = await host.gate('teamspace_document', 'allow', { libraryId, title: '试车记录', body: '已复核' })
+  assert.match(doc.reason, /团队共享/)
+  assert.match(doc.reason, /试车记录/)
+  const comment = await host.gate('teamspace_comment', 'allow', {
+    id: 'QA-1',
+    body: '@测试 同意吗？\n\u202e' + 'a'.repeat(5000),
+  })
+  assert.match(comment.reason, /QA-1/)
+  assert.match(comment.reason, /@测试 同意吗？/)
+  assert.doesNotMatch(comment.reason, /[\r\n\u202e]/)
+  assert.ok(comment.reason.length < 450 && comment.reason.includes('…'))
+  const res = await host.gate('teamspace_issue', 'allow', { id: 'QA-1', status: 'done', assignee: '' })
+  assert.match(res.reason, /已完成/)
+  assert.match(res.reason, /未指派/)
+  assert.equal((await host('get', { id: 'QA-1' })).comments.length, 0)
+})

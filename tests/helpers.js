@@ -58,7 +58,8 @@ export function fixture(t) {
       return data
     }
     request.tools = tools
-    request.gate = (name, kind = 'allow') => preExecute({ name }, async () => ({ kind }))
+    request.gate = (name, kind = 'allow', args = {}) =>
+      preExecute({ name, arguments: args }, async () => ({ kind }))
     request.run = async (name, args = {}, session = 'this-device-only') => {
       const tool = tools.get('teamspace_' + name)
       assert.ok(tool, 'missing native DSH tool teamspace_' + name)
