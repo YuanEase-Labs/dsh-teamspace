@@ -1,6 +1,6 @@
 # YuanEase Teamspace · DSH 团队空间
 
-[下载安装包](https://github.com/YuanEase-Labs/dsh-teamspace/releases/latest/download/YuanEase-Teamspace.zip) · [版本与校验值](https://github.com/YuanEase-Labs/dsh-teamspace/releases/latest) · [部署到 NUC](docs/hosting.md) · [English](README.en.md)
+[图文说明书](docs/guide.md) · [下载 PDF](docs/Teamspace-guide.zh-CN.pdf) · [下载安装包](https://github.com/YuanEase-Labs/dsh-teamspace/releases/latest/download/YuanEase-Teamspace.zip) · [版本与校验值](https://github.com/YuanEase-Labs/dsh-teamspace/releases/latest) · [部署到 NUC](docs/hosting.md) · [English](README.en.md)
 
 [![Teamspace CI](https://github.com/YuanEase-Labs/dsh-teamspace/actions/workflows/ci.yml/badge.svg)](https://github.com/YuanEase-Labs/dsh-teamspace/actions/workflows/ci.yml)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
@@ -8,6 +8,18 @@
 在 [DeepSeek Harness](https://www.deepseek.com/harness/) 里共用资料、验证想法、跟进项目。一台电脑保存团队数据，其他电脑用一次性配对码加入。团队知道谁在跟进任务，每个人都能从任务回到自己电脑上的会话。
 
 ![DSH 侧栏中的团队空间。装配线项目有 7 项任务，按待规划、待开始、进行中、受阻、已完成分列。](docs/images/board.png)
+
+## 先选你的使用方式
+
+| 你的情况 | 从哪里开始 |
+| --- | --- |
+| 一台 NUC 常开，其他人从各自的电脑接入 | 管理员先按[独立主机说明](docs/hosting.md#server)启动服务。在第一台 DSH 粘贴首个配对码，其他人只需安装插件并加入。 |
+| 暂时没有服务器 | 在一台 DSH 点「在本机创建」，选择内网地址。其他人使用期间，这台电脑和 DSH 要保持运行。 |
+| 给同事开权限或收回访问 | 从[图文说明书](docs/guide.md)第 03、04 步开始。用「邀请新成员」建独立身份。 |
+| 在自己的几台电脑之间共用资料 | 选「配对我的其他设备」。资料权限跟随成员，聊天仍在原设备上。 |
+| 从一条催办回到原聊天 | 从说明书第 08 步开始。关联本机会话后，同事点「催进度」并发送。你从收件箱打开任务，点「继续本机会话」。 |
+
+**四台电脑联调**　Windows、MacBook Pro、iMac 和 Mac mini 分别运行 DSH Web，连接同一台 Linux NUC。已验证共享编辑、撤权、@ 提醒以及原设备会话跳转。[查看操作和结果](docs/guide.md#我们如何验证)。macOS 桌面应用需单独允许访问本地网络。
 
 ## 安装到 DSH
 
