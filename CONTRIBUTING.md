@@ -1,0 +1,46 @@
+# Contributing to Teamspace
+
+Try a change from one of three real entry points. Create or pair a space from the DSH sidebar, use a native tool from a chat, or run the standalone LAN host. Describe the user-visible change and the check that proves it. Use synthetic content and remove device names, pairing codes, account details and local paths from screenshots.
+
+## Local development
+
+Use Node.js 24.22.3, npm and a compatible DSH 0.3 build. Keep test data separate from personal DSH profiles.
+
+```sh
+npm ci --ignore-scripts
+npm run build
+npm run check
+npm test
+```
+
+The checked-in `lib/client.js` is generated from `ui/`. Run `npm run build` after any UI change and commit the result. DSH supplies React and its UI primitives. Keep membership, permissions and mutation checks on the shared hub. A local session ID must never be sent to the team hub.
+
+## Verify the release package
+
+On macOS or Linux with `zip`, `unzip` and `tar` installed, run these commands.
+
+```sh
+npm run package
+node tests/packed.js
+```
+
+The build creates `dist/YuanEase-Teamspace.zip`, an offline plugin tarball and `dist/SHA256SUMS`. The tarball has no install-time scripts or dependencies. The certificate library is bundled with its license notices. Setting `DSH_DESKTOP_CLI` to the absolute path of the Desktop launcher also tests repeated installs in a fresh temporary desktop profile.
+
+## Two-client acceptance
+
+Install the pinned DSH CLI and pnpm into a test-only directory or point `DSH_BIN` at the Desktop CLI. Set `DSH_SPEC` to an absolute path to test the release tarball. Omitting the variable tests the local checkout.
+
+```sh
+npm install --prefix .tmp/harness --no-audit --no-fund --ignore-scripts @deepseek-ai/dsh@0.3.0-rc.4 pnpm@11.28.5
+export PATH="$PWD/.tmp/harness/node_modules/.bin:$PATH"
+./node_modules/.bin/playwright install chromium --only-shell
+DSH_SPEC="$PWD/dist/dsh-teamspace-0.1.0.tgz" npm run e2e
+```
+
+The test boots two real DSH Web hosts and two isolated browser contexts. A local deterministic model endpoint drives the DSH approval and tool calls without using personal model credentials. It checks pairing, editing, mentions, pinned experiment evidence, issue creation, chat resumption, board controls, revocation, Office downloads, ownership transfer and recovery from a slow host. It uses loopback unless `TEAMSPACE_TEST_HOST` names an address on this machine. Never publish `.tmp/` or raw test logs.
+
+Use a dedicated test machine for an actual cross-device trial. Verify that the second computer receives the change, cannot open somebody else's local chat and loses access after revocation. Please identify which OS and DSH versions were exercised.
+
+## Pull requests
+
+Keep changes focused and add a regression test for changed behavior. Describe the goal, acceptance criteria and any manual checks. The CI jobs run the test suite on three operating systems, install a packed plugin into two DSH profiles and start an isolated Compose hub. Security reports belong in the [private channel](SECURITY.md).
