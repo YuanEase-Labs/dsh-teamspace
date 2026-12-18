@@ -52,3 +52,9 @@ for ($i = 0; $i -lt 2; $i++) {
     }
 }
 Write-Output 'PASS - repeated offline Windows Desktop CLI install in a Unicode path, existing bundles preserved'
+
+$env:DSH_DESKTOP_KIT = $kit
+$env:DSH_DESKTOP_EXE = Join-Path $desktop 'DeepSeek Harness.exe'
+if (!(Test-Path -LiteralPath $env:DSH_DESKTOP_EXE)) { throw 'Desktop application not found' }
+node tests/desktop.e2e.js
+if ($LASTEXITCODE -ne 0) { throw 'Desktop application check failed' }
