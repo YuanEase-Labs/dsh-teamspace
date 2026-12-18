@@ -10,6 +10,16 @@ Share a library, test an idea, and turn it into an issue inside DeepSeek Harness
 
 The interface is in Simplified Chinese. Tested against [DeepSeek Harness Desktop](https://www.deepseek.com/harness/) 0.3.0-rc.4. Use a compatible 0.3 build on each client.
 
+**Online**　Open **Plugins → Add plugin**, paste the following pinned Git address, select **Install** and then **Enable now**. You need access to GitHub and the package registry.
+
+```text
+git+https://github.com/YuanEase-Labs/dsh-teamspace.git#d9d045abe7bdd715772a457f8b5beb2af1dcba10
+```
+
+To browse updates in Discover, enable the experimental **Custom plugin indexes** bundle. Add `https://github.com/YuanEase-Labs/dsh-teamspace` as an index source, leave the Git reference and path empty, and close the dialog. This is a community index. Only add sources you trust.
+
+**Offline**　Use the ZIP on computers without access to those services.
+
 1. Launch DSH Desktop once, then quit it completely. Extract the entire release ZIP.
 2. Run `Install-macOS.command`, `Install-Windows.cmd` or `sh Install-Linux.sh`. Keep the adjacent tarball in place. The installer checks its SHA-256, saves it under your DSH home, and uses the bundled CLI to install offline. No administrator access is required.
 3. Open DSH and select **团队空间** in the sidebar. Choose **在本机创建** on just one machine. Select its reachable private IPv4 address and leave DSH running. Loopback is for testing on one computer.

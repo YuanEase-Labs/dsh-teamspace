@@ -132,7 +132,7 @@ function boot(options) {
   }
 }
 
-export async function testHost(browser, cleanup, label) {
+export async function testHost(browser, cleanup, label, { install = true } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'teamspace-' + label + '-'))
   const directory = join(home, '.dsh')
   const docs = join(home, 'Documents')
@@ -174,8 +174,8 @@ export async function testHost(browser, cleanup, label) {
   }
   const options = { env, cwd: home, stdio: ['ignore', 'pipe', 'pipe'] }
   const version = execFileSync(bin, ['--version'], options).toString().trim()
-  console.log('Installing in isolated ' + label + ' profile · DSH ' + version)
-  execFileSync(bin, ['plugin', '--profile', 'web', 'add', spec], { ...options, timeout: 180000 })
+  console.log('Isolated ' + label + ' profile · DSH ' + version)
+  if (install) execFileSync(bin, ['plugin', '--profile', 'web', 'add', spec], { ...options, timeout: 180000 })
   dsh = boot(options)
   const address = await dsh.ready
   context = await browser.newContext({
@@ -206,7 +206,7 @@ export async function testHost(browser, cleanup, label) {
     await text('团队空间').click()
     await page.locator('.ye-space').waitFor()
   }
-  await text('团队空间').waitFor({ timeout: 35000 })
+  await text(install ? '团队空间' : '插件').waitFor({ timeout: 35000 })
   await button('继续')
     .click({ timeout: 3500 })
     .catch(() => {})
@@ -217,7 +217,7 @@ export async function testHost(browser, cleanup, label) {
     assert.equal(response.status(), 200, data.error)
     return data
   }
-  await open()
+  if (install) await open()
   return { page, text, field, button, api, model, open, errors, home }
 }
 

@@ -43,6 +43,12 @@ The test boots two real DSH Web hosts and two isolated browser contexts. A local
 
 Use a dedicated test machine for an actual cross-device trial. Verify that the second computer receives the change, cannot open somebody else's local chat and loses access after revocation. Please identify which OS and DSH versions were exercised.
 
+## Verify the community index
+
+The root `index.json` pins the Git commit that contains the installable source. Update the version, commit and Unix timestamp after committing the package changes. The README install URL should name the same commit. CI parses the index with the official DSH package. Do not move an existing version to a different commit.
+
+Use `node tests/install.e2e.js` with a DSH binary and Playwright as above to test the live Discover card through installation and activation. Set `TEAMSPACE_REF` to test an index on a public candidate branch or `TEAMSPACE_INSTALL_URL` to test the Add plugin field. Run only against a trusted source. The test uses a fresh temporary profile and requires network access.
+
 ## Pull requests
 
 Keep changes focused and add a regression test for changed behavior. Describe the goal, acceptance criteria and any manual checks. The CI jobs run the test suite on three operating systems, install a packed plugin into two DSH profiles and start an isolated Compose hub. Security reports belong in the [private channel](SECURITY.md).
