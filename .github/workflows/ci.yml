@@ -1,0 +1,79 @@
+name: Teamspace CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: teamspace-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Node 24 / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm run build
+      - run: git diff --exit-code -- lib/client.js
+      - run: npm test
+
+  harness:
+    name: DSH install and collaboration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+      - run: npm ci --ignore-scripts
+      - run: npm run package
+      - run: node tests/packed.js
+      - name: Prepare pinned Harness and Playwright
+        run: |
+          npm install --prefix "$RUNNER_TEMP/harness" --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.4 pnpm@11.28.5
+          echo "$RUNNER_TEMP/harness/node_modules/.bin" >> "$GITHUB_PATH"
+          ./node_modules/.bin/playwright install --with-deps chromium --only-shell
+      - name: Install the archive into two isolated DSH Web profiles
+        run: |
+          export DSH_SPEC="$(realpath dist/dsh-teamspace-*.tgz)"
+          npm run e2e
+
+  container:
+    name: LAN host / Compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+      - name: Build and pair with an isolated server
+        run: |
+          export TEAMSPACE_IP="$(node --input-type=module -e 'import { addresses } from "./src/common.js"; console.log(addresses()[1] || "")')"
+          export COMPOSE_PROJECT_NAME="ci-teamspace-$GITHUB_RUN_ID"
+          docker compose config --quiet
+          trap 'docker compose down --volumes' EXIT
+          docker compose up -d --build
+          node tests/container.js
