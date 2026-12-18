@@ -1,0 +1,258 @@
+.ye-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(270px, 30%, 350px);
+  gap: clamp(24px, 3vw, 44px);
+}
+.ye-detail > aside {
+  border-left: 1px solid var(--ye-line);
+  padding-left: clamp(18px, 2vw, 30px);
+  min-height: 400px;
+  min-width: 0;
+}
+.ye-article {
+  padding: 3px 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ye-article > h2 {
+  font-weight: 550;
+  font-size: 24px;
+  line-height: 1.4;
+  margin-bottom: 10px;
+  user-select: text;
+}
+.ye-article > .ye-note {
+  margin-bottom: 24px;
+}
+.ye-markdown {
+  user-select: text;
+  max-width: 100%;
+  overflow: auto;
+  font-size: 15px;
+  line-height: 1.75;
+}
+.ye-markdown p {
+  margin-block: 0 12px;
+}
+.ye-markdown :is(h1, h2, h3) {
+  font-weight: 550;
+  line-height: 1.45;
+  margin: 18px 0 10px;
+}
+.ye-markdown h1 {
+  font-size: 20px;
+}
+.ye-markdown h2 {
+  font-size: 18px;
+}
+.ye-markdown h3 {
+  font-size: 16px;
+}
+.ye-markdown ul,
+.ye-markdown ol {
+  padding-inline-start: 22px;
+}
+.ye-markdown > :first-child > :first-child {
+  margin-top: 0;
+}
+.ye-markdown a {
+  color: var(--ye-blue);
+}
+.ye-result {
+  padding-top: 14px;
+}
+.ye-result h3,
+.ye-references h3 {
+  color: var(--ye-muted);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.ye-references {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ye-line);
+}
+.ye-references > .ye-between {
+  width: 100%;
+}
+.ye-inline {
+  color: var(--ye-blue);
+  overflow-wrap: anywhere;
+}
+.ye-inline:hover {
+  text-decoration: underline;
+}
+.ye-thread,
+.ye-session-box,
+.ye-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ye-thread h3,
+.ye-session-box h3 {
+  font-size: 14px;
+}
+.ye-facts,
+.ye-session-box {
+  padding-bottom: 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--ye-line);
+}
+.ye-facts .ye-between > span:first-child {
+  color: var(--ye-muted);
+}
+.ye-facts .ye-between {
+  font-size: 13px;
+}
+.ye-facts select {
+  height: 28px;
+}
+.ye-session {
+  gap: 5px;
+}
+.ye-session .ye-row {
+  margin-bottom: 6px;
+}
+.ye-comment {
+  padding-block: 3px;
+  min-width: 0;
+}
+.ye-comment .ye-note {
+  font-size: 12px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.ye-comment p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  margin: 6px 0 0 32px;
+}
+.ye-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--ye-outline);
+  border-radius: var(--ye-lg);
+}
+.ye-composer:focus-within {
+  border-color: var(--ye-blue);
+}
+.ye-composer textarea {
+  border: 0;
+  resize: vertical;
+  outline: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  padding: 1px 2px;
+  min-height: 56px;
+  user-select: text;
+}
+.ye-composer textarea::placeholder {
+  color: var(--ye-faint);
+}
+.ye-dialog .ye-topfields {
+  align-items: flex-start;
+  gap: 14px;
+}
+.ye-topfields > label:first-child {
+  flex: 1;
+}
+.ye-topfields > label:nth-child(2) {
+  width: 128px;
+}
+.ye-footer {
+  width: 100%;
+  align-items: center;
+}
+.ye-footer button {
+  flex: none;
+}
+.ye-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.ye-document {
+  min-height: 210px;
+  max-height: 52vh;
+  line-height: 1.7;
+}
+.ye-comparison {
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.ye-choice {
+  max-width: 100%;
+  color: var(--ye-text);
+}
+.ye-choice > summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.ye-choice > div {
+  margin-top: 8px;
+  max-height: 142px;
+  overflow-y: auto;
+}
+.ye-choice label {
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+.ye-choice-list button {
+  border-bottom: 1px solid var(--ye-line);
+  font-size: 14px;
+  border-radius: 0;
+  width: 100%;
+  padding: 10px 6px;
+}
+.ye-choice-list .ye-row > span:last-child {
+  overflow-wrap: anywhere;
+}
+.ye-choice-list .ye-note {
+  white-space: nowrap;
+}
+@container (max-width:780px) {
+  .ye-detail {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .ye-detail > aside {
+    border-left: 0;
+    border-top: 1px solid var(--ye-line);
+    padding: 18px 0;
+    min-height: 0;
+  }
+  .ye-article > h2 {
+    font-size: 21px;
+  }
+  .ye-tools {
+    gap: 4px;
+  }
+}
+@media (max-width: 600px) {
+  .ye-three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ye-topfields {
+    flex-wrap: wrap;
+  }
+  .ye-topfields > label:first-child {
+    min-width: 140px;
+  }
+  .ye-footer {
+    flex-wrap: wrap;
+  }
+}

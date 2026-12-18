@@ -1,0 +1,317 @@
+.ye-filters .ye-select,
+.ye-select.ye-compact {
+  font-size: 13px;
+  border-color: var(--ye-line);
+}
+.ye-filters .ye-select {
+  max-width: 144px;
+}
+.ye-search {
+  width: 230px;
+  max-width: 100%;
+}
+.ye-project-picker .ye-select {
+  font-weight: 500;
+  max-width: min(320px, 65vw);
+  font-size: 15px;
+}
+.ye-project-picker {
+  flex-wrap: wrap;
+}
+.ye-list {
+  width: 100%;
+  overflow: hidden;
+  border-top: 1px solid var(--ye-line);
+}
+.ye-list button,
+.ye-inline,
+.ye-choice-list button,
+.ye-task {
+  display: flex;
+  align-items: center;
+  font: inherit;
+  border: 0;
+  gap: 8px;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  text-align: left;
+  min-width: 0;
+  border-radius: var(--ye-r);
+}
+.ye-list .ye-doc-row {
+  width: 100%;
+  display: grid;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  padding: 13px 10px;
+  grid-template-columns: minmax(160px, 1fr) 90px 64px minmax(75px, 120px) 112px;
+  font-size: 13px;
+  color: var(--ye-muted);
+  border-bottom: 1px solid var(--ye-line);
+  border-radius: 0;
+}
+.ye-doc-row > span {
+  min-width: 0;
+}
+.ye-doc-row > span:not(:first-child) > span:last-child,
+.ye-flex-title > *,
+.ye-assignee > span:last-child,
+.ye-issue-line .ye-task-link > strong,
+.ye-issue-line > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ye-doc-row .ye-row > svg {
+  color: var(--ye-muted);
+}
+.ye-doc-row > span:first-child {
+  font-size: 14px;
+  color: var(--ye-text);
+  gap: 10px;
+}
+.ye-list .ye-table-head,
+.ye-table-head > span:first-child {
+  color: var(--ye-muted);
+  font-size: 12px;
+}
+.ye-list .ye-table-head {
+  padding-block: 9px;
+}
+.ye-flex-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ye-doc-row .ye-avatar {
+  height: 21px;
+  width: 21px;
+  font-size: 11px;
+}
+.ye-list button.ye-doc-row:hover,
+.ye-list button.ye-notification:hover,
+.ye-issue-line:hover,
+.ye-choice-list button:hover {
+  background: var(--ye-hover);
+}
+.ye-doc-row:focus-visible,
+.ye-notification:focus-visible {
+  outline-offset: -2px !important;
+}
+.ye-list .ye-notification {
+  width: 100%;
+  border-radius: 0;
+  gap: 13px;
+  border-bottom: 1px solid var(--ye-line);
+  padding: 15px 12px;
+}
+.ye-notification .ye-grow > * {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.ye-notification .ye-snippet {
+  margin-top: 2px;
+  white-space: pre-wrap;
+}
+.ye-notification > .ye-note {
+  white-space: nowrap;
+}
+.ye-read {
+  visibility: hidden;
+}
+.ye-new {
+  background: var(--ye-blue);
+}
+.ye-scope {
+  margin-top: 4px;
+  font-size: 12px;
+}
+.ye-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(174px, 1fr));
+  gap: 10px;
+  align-items: stretch;
+  min-height: clamp(260px, calc(100vh - 290px), 1024px);
+  overflow-x: auto;
+  padding-bottom: 12px;
+  scroll-snap-type: x proximity;
+}
+.ye-col {
+  background: var(--ye-shade);
+  border-radius: var(--ye-lg);
+  padding: 10px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.ye-col.ye-drag {
+  box-shadow: inset 0 0 0 1.5px var(--ye-blue);
+}
+.ye-col-head {
+  padding: 0 0 0 4px;
+  min-height: 28px;
+}
+.ye-col-head h3 {
+  font-size: 13px;
+  gap: 7px;
+}
+.ye-col-head .ye-note {
+  font-size: 12px;
+}
+.ye-col-head button {
+  width: 25px;
+  color: var(--ye-muted);
+}
+.ye-col .ye-dot {
+  width: 9px;
+  height: 9px;
+  position: relative;
+}
+.ye-backlog .ye-dot {
+  background: none;
+  border: 1.5px dashed var(--ye-muted);
+}
+.ye-todo .ye-dot {
+  background: none;
+  border: 1.5px solid var(--ye-muted);
+}
+.ye-in_progress .ye-dot {
+  background: linear-gradient(to right, transparent 50%, var(--ye-blue) 50%);
+  border: 1.5px solid var(--ye-blue);
+}
+.ye-blocked .ye-dot {
+  background: var(--ye-warn);
+}
+.ye-done .ye-dot {
+  background: var(--ye-ok);
+}
+.ye-task {
+  background: var(--ye-card);
+  border: 1px solid var(--ye-line);
+  padding: 12px;
+  gap: 8px;
+  align-items: stretch;
+  flex-direction: column;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ye-text) 3%, transparent);
+  word-break: break-word;
+}
+.ye-task[draggable='true'] {
+  cursor: grab;
+}
+.ye-task[draggable='true']:active {
+  cursor: grabbing;
+}
+.ye-task .ye-note,
+.ye-task .ye-priority,
+.ye-priority {
+  font-size: 12px;
+}
+.ye-task strong {
+  font-size: 14px;
+  line-height: 21px;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.ye-task:hover {
+  border-color: var(--ye-outline);
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--ye-text) 6%, transparent);
+}
+.ye-task .ye-avatar {
+  height: 20px;
+  width: 20px;
+  font-size: 11px;
+}
+.ye-assignee {
+  gap: 5px;
+}
+.ye-assignee + span {
+  white-space: nowrap;
+}
+.ye-priority {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ye-muted);
+  gap: 5px;
+}
+.ye-priority > span {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+.ye-priority i {
+  height: 3px;
+  width: 2.5px;
+  background: currentColor;
+  border-radius: 1px;
+}
+.ye-priority i:nth-child(2) {
+  height: 6px;
+}
+.ye-priority i:last-child {
+  height: 9px;
+}
+.ye-low i:not(:first-child),
+.ye-medium i:last-child {
+  opacity: 0.2;
+}
+.ye-high {
+  color: var(--dsw-alias-state-warn-label);
+}
+.ye-urgent,
+.ye-late {
+  color: var(--ye-red);
+}
+.ye-issue-line {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) 68px 86px 100px 96px;
+  gap: 10px;
+  padding: 10px;
+  align-items: center;
+  font-size: 13px;
+  border-bottom: 1px solid var(--ye-line);
+}
+.ye-issue-line .ye-task-link {
+  font-size: 14px;
+  gap: 13px;
+  padding: 4px 0;
+}
+.ye-issue-line .ye-task-link .ye-note {
+  white-space: nowrap;
+}
+@container (max-width:760px) {
+  .ye-list .ye-doc-row {
+    grid-template-columns: minmax(130px, 1fr) 76px 90px 108px;
+    gap: 8px;
+  }
+  .ye-doc-row > span:nth-child(3) {
+    display: none;
+  }
+  .ye-issue-line {
+    grid-template-columns: minmax(150px, 1fr) 58px 70px 88px;
+  }
+  .ye-issue-line > span:nth-child(4) {
+    display: none;
+  }
+}
+@container (max-width:530px) {
+  .ye-list .ye-doc-row {
+    grid-template-columns: minmax(100px, 1fr) 72px;
+  }
+  .ye-doc-row > span:nth-child(n + 3),
+  .ye-issue-line > span,
+  .ye-notification > .ye-note {
+    display: none;
+  }
+  .ye-issue-line {
+    grid-template-columns: minmax(115px, 1fr) 88px;
+  }
+  .ye-search {
+    width: 100%;
+  }
+}

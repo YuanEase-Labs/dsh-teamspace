@@ -67,6 +67,7 @@
   },
   "devDependencies": {
     "esbuild": "0.28.2",
-    "playwright": "1.66.1"
+    "playwright": "1.66.1",
+    "prettier": "3.10.3"
   }
 }

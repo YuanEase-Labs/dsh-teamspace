@@ -1,0 +1,202 @@
+import assert from 'node:assert/strict'
+import { mkdirSync } from 'node:fs'
+import { chromium } from 'playwright'
+import { testHost, until, freePort } from './dsh-host.js'
+const browser = await chromium.launch()
+const cleanup = [],
+  clients = []
+try {
+  const a = await testHost(browser, cleanup, 'admin')
+  clients.push(a)
+  mkdirSync('.tmp/screens', { recursive: true })
+  const shot = (client, name) => client.page.screenshot({ path: '.tmp/screens/' + name + '.png' })
+  await a.page.getByRole('heading', { name: '创建团队空间' }).waitFor()
+  await a.field('主机地址').selectOption('127.0.0.1')
+  await shot(a, 'welcome')
+  a.page.on('pageerror', (e) => console.error('DSH page error', e.message.slice(0, 120)))
+  a.page.on('response', async (r) => {
+    if (r.url().endsWith('/api/teamspace') && r.status() >= 400)
+      console.log('Teamspace failure', r.status(), (await r.json()).error)
+  })
+  await a.field('空间名称').fill('研发协作组')
+  await a.field('成员名').fill('李工')
+  const ip = process.env.TEAMSPACE_TEST_HOST || '127.0.0.1'
+  await a.field('主机地址').selectOption(ip)
+  await a.field('端口').fill(String(await freePort(ip)))
+  await a.button('创建空间').click()
+  await a
+    .field('当前资料库')
+    .waitFor()
+    .catch(async (e) => {
+      await shot(a, 'failed')
+      console.log(a.errors)
+      throw e
+    })
+  assert.equal(await a.field('当前资料库').locator('option:checked').textContent(), '团队共享')
+  await shot(a, 'library')
+  const b = await testHost(browser, cleanup, 'member')
+  clients.push(b)
+  await a.button('成员与连接').click()
+  await a.button('邀请新成员').click()
+  const invite = await a.field('一次性配对码').inputValue()
+  await b.page.getByRole('tab', { name: '配对已有空间' }).click()
+  await b.field('配对码').fill(invite)
+  await b.field('成员名').fill('周工')
+  await b.button('加入空间').click()
+  await b.field('当前资料库').waitFor()
+  assert.equal((await b.api('overview')).team, '研发协作组')
+  assert.equal((await a.api('overview')).members.length, 2)
+  await a.page.getByRole('dialog').getByRole('button', { name: '关闭' }).click()
+  console.log('PASS · DSH authentication, host, second DSH instance, encrypted invitation')
+  await a.button('新建文档').click()
+  await a.field('标题').fill('夹具校准记录')
+  await a.field('正文').fill('## 首轮试验\n\n当前换型时间为 14 分钟，目标为 8 分钟。')
+  await a.button('保存文档').click()
+  await a.page.getByRole('heading', { name: '夹具校准记录' }).waitFor()
+  await a.field('添加评论').fill('@周工 请复测第二组。')
+  await a.button('发送评论').click()
+  await a.text('@周工 请复测第二组。').waitFor()
+  await b.button('收件箱').click()
+  await b.text('@周工 请复测第二组。').click({ timeout: 16000 })
+  await b.button('编辑文档').click()
+  await b.field('正文').fill('## 复测结果\n\n二组换型时间为 9 分钟。')
+  await b.button('保存文档').click()
+  await a.text('二组换型时间为 9 分钟。').waitFor({ timeout: 16000 })
+  await shot(a, 'document')
+  console.log('PASS · create, mention, inbox, second member edit and first member live refresh')
+  const dialog = (c) => c.page.getByRole('dialog').last()
+  const heading = (c, name) => c.page.getByRole('heading', { name, exact: true })
+  await a.button('基于文档提方案').click()
+  await a.field('标题').fill('快换定位销')
+  await a.field('待解决的问题').fill('人工找正耗时长，换型时间仍超出目标。')
+  await a.field('改进假设').fill('使用双定位销后，无需重复校正。')
+  await a.field('验证方法').fill('同一工位各做十次换型，比较中位数。')
+  await a.field('验收标准').fill('换型中位数低于 8 分钟，首件合格。')
+  await a.field('验证结果').fill('中位数为 7 分 20 秒，首件全部合格。')
+  await dialog(a).getByLabel('状态', { exact: true }).selectOption('validated')
+  await a.field('影响力').selectOption('5')
+  await a.field('可行性').selectOption('4')
+  await a.button('保存方案').click()
+  await heading(a, '快换定位销').waitFor()
+  await a.text('引用文档').waitFor()
+  assert.equal(await a.button('创新工坊').getAttribute('aria-current'), 'page')
+  await shot(a, 'experiment')
+  await a.button('转为项目任务').click()
+  await dialog(a).getByRole('button', { name: '新建项目' }).click()
+  await a.field('标题').fill('装配线换型改善')
+  await a.field('项目代号').fill('QC')
+  await a.button('保存项目').click()
+  await a.field('负责人').selectOption({ label: '周工' })
+  await a.field('优先级').selectOption('high')
+  await a.button('创建关联任务').click()
+  await a.text('来源方案').waitFor()
+  const issue = await a.api('get', { id: 'QC-1' })
+  assert.ok(issue.details.ideaId)
+  await a.button('返回').click()
+  await a.text('QC-1').waitFor()
+  await shot(a, 'board')
+  console.log(
+    'PASS · pinned document evidence, experiment validation, create project, convert once and assign QC-1',
+  )
+  await b.button('收件箱').click()
+  await b.text('快换定位销').click({ timeout: 16000 })
+  await b.field('任务状态').selectOption('in_progress')
+  await until(
+    () => a.api('get', { id: 'QC-1' }),
+    (i) => i.details.status === 'in_progress',
+    'issue status change',
+  )
+  b.model.calls.push(
+    { name: 'teamspace_read', args: { id: 'QC-1' } },
+    { name: 'teamspace_bind', args: { id: 'QC-1' } },
+  )
+  await b.button('用 DSH 跟进').click()
+  const composer = b.page.locator('[contenteditable=true]').first()
+  await composer.waitFor()
+  await until(
+    () => composer.innerText(),
+    (s) => s.includes('teamspace_bind'),
+    'DSH prompt',
+  )
+  await composer.press('Enter')
+  await until(
+    async () => b.model.results.length,
+    (n) => n >= 1,
+    'DSH returned issue',
+  )
+  await b.button('允许一次').waitFor()
+  await shot(b, 'approval')
+  await b.button('允许一次').click()
+  await b.text('已读取试验记录，可以继续跟进。').waitFor()
+  assert.equal(b.model.advertised.size, 11)
+  assert.equal(b.model.results.length, 2)
+  assert.ok(b.model.results.every((r) => !r.is_error))
+  assert.match(JSON.stringify(b.model.results[0].content), /快换定位销/)
+  assert.ok((await b.api('get', { id: 'QC-1' })).bindings[0].sessionId)
+  assert.equal((await a.api('get', { id: 'QC-1' })).bindings[0].sessionId, undefined)
+  console.log('PASS · real DSH tool loop, explicit write approval and local-only chat identity')
+  await a.text('快换定位销').click()
+  await a.button('催进度').click({ timeout: 16000 })
+  await a.button('发送评论').click()
+  await b.open()
+  await b.button('收件箱').click()
+  await b.text('@周工 请更新一下进度，有需要协助的地方吗？').click({ timeout: 16000 })
+  await b.button('继续本机会话').waitFor()
+  await shot(b, 'issue')
+  await b.button('继续本机会话').click()
+  await b.text('已读取试验记录，可以继续跟进。').waitFor()
+  console.log('PASS · teammate nudge, inbox, resume the same native DSH conversation')
+  await b.open()
+  await b.button('项目管理').click()
+  await b.text('快换定位销').waitFor()
+  await b.page.getByRole('tab', { name: '列表' }).click()
+  await b.field('QC-1 状态').selectOption('done')
+  await until(
+    () => a.api('get', { id: 'QC-1' }),
+    (i) => i.details.status === 'done',
+    'issue status from list',
+  )
+  await b.page.getByRole('tab', { name: '看板' }).click()
+  await b.page.locator('.ye-task').first().dragTo(b.page.locator('.ye-col.ye-in_progress'))
+  await until(
+    () => a.api('get', { id: 'QC-1' }),
+    (i) => i.details.status === 'in_progress',
+    'dragging in board',
+  )
+  await a.button('资料库').click()
+  await a.button('新建资料库').click()
+  await a.field('资料库名称').fill('工艺评审')
+  await a.field('周工 的权限').selectOption('comment')
+  await a.button('创建资料库').click()
+  await dialog(a).waitFor({ state: 'hidden' })
+  await a.button('新建文档').click()
+  await a.field('标题').fill('内部阈值')
+  await a.field('正文').fill('复测阈值 8 分钟')
+  await a.button('保存文档').click()
+  await heading(a, '内部阈值').waitFor()
+  await b.button('资料库').click()
+  await b.field('当前资料库').selectOption({ label: '工艺评审' }, { timeout: 16000 })
+  await b.text('内部阈值').click()
+  await b.field('添加评论').waitFor()
+  assert.equal(await b.button('编辑文档').count(), 0)
+  await a.button('管理资料库权限').click()
+  await a.field('周工 的权限').selectOption('none')
+  await a.button('保存权限').click()
+  await b.text('复测阈值 8 分钟').waitFor({ state: 'hidden', timeout: 16000 })
+  assert.equal((await b.api('search', { query: '内部阈值' })).items.length, 0)
+  console.log('PASS · board drag, list status, comment-only access and removal of open document after revocation')
+  assert.deepEqual([...a.errors, ...b.errors], [])
+} catch (e) {
+  for (const [i, c] of clients.entries()) {
+    console.error(
+      'DSH error trace',
+      c.errors.slice(-2),
+      c.model.results.map((r) => [r.is_error, r.is_error ? String(r.content?.[0]?.text).slice(0, 120) : 'ok']),
+    )
+    await c.page.screenshot({ path: '.tmp/screens/failure-' + i + '.png' }).catch(() => {})
+  }
+  throw e
+} finally {
+  for (const close of cleanup.reverse()) await close()
+  await browser.close()
+}

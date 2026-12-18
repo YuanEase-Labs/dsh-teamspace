@@ -1,1 +1,466 @@
-.ye-space { background:var(--dsw-alias-bg-base); color:var(--dsw-alias-label-primary); padding: 36px; width:100%; overflow:auto; }
+/* Consume DSH's semantic palette, control radii, frame inset and native dialog elevation. */
+.ye-space,
+.ye-dialog {
+  --ye-text: var(--dsw-alias-label-primary);
+  --ye-muted: var(--dsw-alias-label-secondary);
+  --ye-faint: var(--dsw-alias-label-tertiary);
+  --ye-line: var(--dsw-alias-border-l2);
+  --ye-outline: var(--dsw-alias-border-l4);
+  --ye-hover: var(--dsw-alias-interactive-bg-hover);
+  --ye-shade: var(--dsw-alias-bg-module-platform);
+  --ye-card: var(--dsw-alias-bg-layer-1);
+  --ye-blue: var(--dsw-alias-state-business-primary);
+  --ye-ok: var(--dsw-alias-state-success-primary);
+  --ye-warn: var(--dsw-alias-state-warn-primary);
+  --ye-red: var(--dsw-alias-state-error-primary);
+  --ye-r: var(--dsw-radius-md);
+  --ye-lg: var(--dsw-radius-lg);
+  color: var(--ye-text);
+  font-size: 14px;
+  line-height: 1.6;
+  min-width: 0;
+  text-align: left;
+}
+.ye-space {
+  background: var(--dsw-alias-bg-base);
+  width: 100%;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+  container-type: inline-size;
+}
+.ye-space *,
+.ye-dialog * {
+  box-sizing: border-box;
+}
+.ye-space h1,
+.ye-space h2,
+.ye-space h3,
+.ye-dialog h3,
+.ye-space p {
+  margin: 0;
+}
+.ye-space h1 {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 28px;
+}
+.ye-space h2 {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+.ye-space h3,
+.ye-dialog h3 {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+}
+.ye-space strong,
+.ye-dialog strong {
+  font-weight: 500;
+}
+.ye-space button,
+.ye-dialog button {
+  cursor: pointer;
+}
+.ye-space button:disabled,
+.ye-dialog button:disabled {
+  cursor: default;
+}
+.ye-space svg,
+.ye-dialog svg {
+  flex-shrink: 0;
+}
+.ye-space button:focus-visible,
+.ye-dialog button:focus-visible {
+  outline: 2px solid var(--ye-blue);
+  outline-offset: 2px;
+}
+.ye-row,
+.ye-between,
+.ye-line,
+.ye-head,
+.ye-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ye-row > * {
+  min-width: 0;
+}
+.ye-between,
+.ye-head,
+.ye-nav,
+.ye-line {
+  justify-content: space-between;
+}
+.ye-line {
+  gap: 12px;
+  min-height: 50px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--ye-line);
+}
+.ye-line:last-child {
+  border-bottom: none;
+}
+.ye-grow {
+  flex: 1;
+  min-width: 0;
+}
+.ye-wrap {
+  flex-wrap: wrap;
+}
+.ye-center {
+  justify-content: center;
+}
+.ye-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.ye-note,
+.ye-field small,
+.ye-error {
+  color: var(--ye-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.ye-error {
+  color: var(--ye-red);
+}
+.ye-warning {
+  margin-block: 14px;
+  flex-wrap: wrap;
+}
+.ye-panel {
+  padding: 16px;
+  border: 1px solid var(--ye-line);
+  border-radius: var(--ye-lg);
+}
+.ye-pair,
+.ye-host-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.ye-host-fields {
+  grid-template-columns: minmax(0, 1fr) 104px;
+}
+.ye-field {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 22px;
+}
+.ye-area,
+.ye-select {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 0.5px solid var(--ye-outline);
+  border-radius: var(--ye-r);
+  color: inherit;
+  background: var(--ye-card);
+  font: inherit;
+  outline: none;
+}
+.ye-area {
+  width: 100%;
+  padding: 9px 11px;
+  resize: vertical;
+  line-height: 1.65;
+  min-height: 66px;
+  user-select: text;
+}
+.ye-code {
+  font-size: 12px;
+  line-height: 18px;
+  word-break: break-all;
+  font-family: ui-monospace, monospace;
+}
+.ye-select {
+  height: 32px;
+  padding: 0 8px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.ye-select:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+.ye-select:focus-visible,
+.ye-area:focus {
+  border-color: var(--ye-blue);
+  box-shadow: 0 0 0 1px var(--ye-blue);
+}
+.ye-area::placeholder {
+  color: var(--ye-faint);
+}
+.ye-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  padding: calc(40px + var(--dsh-frame-top-clearance, 0px)) 24px 56px;
+}
+.ye-onboard {
+  width: min(416px, 100%);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.ye-mark,
+.ye-empty-icon {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  color: var(--ye-blue);
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--ye-blue) 9%, transparent);
+}
+.ye-onboard h1,
+.ye-onboard p {
+  text-align: center;
+}
+.ye-onboard h1 {
+  font-size: 23px;
+  line-height: 32px;
+  letter-spacing: 0.01em;
+  margin-top: -3px;
+}
+.ye-onboard p {
+  font-size: 14px;
+  margin-top: -14px;
+  color: var(--ye-muted);
+  margin-bottom: 5px;
+}
+.ye-onboard > .ye-note {
+  justify-content: center;
+  text-align: center;
+  margin-top: -6px;
+}
+.ye-onboard .ye-field > span:has(input),
+.ye-onboard .ye-select {
+  height: 36px;
+}
+.ye-onboard form > button {
+  margin-top: 4px;
+  height: 38px;
+}
+.ye-shell {
+  width: 100%;
+  min-height: 100%;
+  max-width: 1520px;
+  margin: 0 auto;
+  padding: calc(28px + var(--dsh-frame-top-clearance, 0px)) clamp(22px, 3.5vw, 52px) 42px;
+}
+.ye-head {
+  margin-bottom: 18px;
+  gap: 16px;
+}
+.ye-head h1,
+.ye-user > span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ye-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ye-muted);
+}
+.ye-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--ye-ok);
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+}
+.ye-dot.ye-off {
+  background: var(--ye-red);
+}
+.ye-team-title {
+  gap: 14px;
+}
+.ye-controls {
+  flex: none;
+  gap: 10px;
+}
+.ye-user {
+  max-width: 130px;
+  font-size: 13px;
+  gap: 6px;
+  margin-left: 4px;
+}
+.ye-avatar {
+  background: color-mix(in srgb, var(--ye-blue) 10%, var(--ye-card));
+  color: var(--ye-blue);
+  font-size: 12px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  height: 24px;
+  width: 24px;
+  font-weight: 500;
+}
+.ye-count {
+  min-width: 17px;
+  line-height: 17px;
+  padding: 0 5px;
+  background: var(--ye-blue);
+  color: var(--dsw-alias-label-primary-foreground);
+  border-radius: 10px;
+  font-size: 11px;
+}
+.ye-nav {
+  gap: 10px;
+  border-bottom: 1px solid var(--ye-line);
+  margin-bottom: 22px;
+}
+.ye-nav nav {
+  display: flex;
+  gap: 22px;
+  flex: none;
+}
+.ye-nav nav button {
+  display: inline-flex;
+  background: transparent;
+  align-items: center;
+  gap: 7px;
+  position: relative;
+  white-space: nowrap;
+  padding: 10px 1px 13px;
+  color: var(--ye-muted);
+  font: inherit;
+  border: 0;
+}
+.ye-nav nav button:hover,
+.ye-nav nav button[aria-current] {
+  color: var(--ye-text);
+}
+.ye-nav nav button[aria-current] {
+  font-weight: 500;
+}
+.ye-nav nav button[aria-current]::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: currentColor;
+  border-radius: 1px;
+}
+.ye-lib {
+  gap: 3px;
+  padding-bottom: 4px;
+}
+.ye-lib .ye-select {
+  font-size: 13px;
+  max-width: 196px;
+  border-color: transparent;
+  background: transparent;
+}
+.ye-lib .ye-select:hover {
+  background: var(--ye-hover);
+}
+.ye-empty {
+  min-height: 340px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 44px 18px;
+  text-align: center;
+}
+.ye-empty p {
+  color: var(--ye-muted);
+  max-width: 430px;
+  margin-bottom: 6px;
+}
+.ye-empty-icon {
+  margin-bottom: 7px;
+  color: var(--ye-muted);
+  background: var(--ye-shade);
+}
+.ye-dialog[role='dialog'] {
+  width: min(500px, 100%);
+  max-height: 100%;
+}
+.ye-dialog.ye-wide[role='dialog'] {
+  width: min(720px, 100%);
+}
+.ye-dialog .ye-dialog-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ye-dialog .ye-dialog-scroll h2 {
+  font-size: 16px;
+}
+@container (max-width:720px) {
+  .ye-nav {
+    flex-wrap: wrap-reverse;
+  }
+  .ye-lib {
+    padding-bottom: 0;
+  }
+  .ye-state,
+  .ye-user > span:last-child {
+    display: none;
+  }
+  .ye-nav nav {
+    gap: 16px;
+  }
+  .ye-controls {
+    gap: 5px;
+  }
+  .ye-team-title {
+    max-width: 55%;
+  }
+}
+@container (max-width:480px) {
+  .ye-head {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .ye-team-title {
+    max-width: 100%;
+  }
+  .ye-shell {
+    padding-inline: 16px;
+  }
+  .ye-nav nav {
+    gap: 12px;
+  }
+  .ye-nav nav button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .ye-nav nav button > svg {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .ye-pair {
+    grid-template-columns: 1fr;
+  }
+}
