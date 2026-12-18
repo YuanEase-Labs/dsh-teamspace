@@ -39,8 +39,34 @@ try {
   const b = await testHost(browser, cleanup, 'member')
   clients.push(b)
   await a.button('成员与连接').click()
-  await a.button('邀请新成员').click()
+  await a.button('配对我的其他设备').click()
+  await a.text('仅限本人使用').waitFor()
+  const personal = await a.field('一次性配对码').inputValue()
+  assert.ok(personal.endsWith('~D'))
+  const release = Promise.withResolvers()
+  const inviteRequest = (request) =>
+    request.url().endsWith('/api/teamspace') && request.postDataJSON()?.op === 'invite'
+  const slowInvite = async (route) => {
+    if (inviteRequest(route.request())) await release.promise
+    await route.continue().catch(() => {})
+  }
+  await a.page.route('**/api/teamspace', slowInvite)
+  try {
+    await Promise.all([a.page.waitForRequest(inviteRequest, { timeout: 10000 }), a.button('邀请新成员').click()])
+    assert.equal(
+      await a.field('一次性配对码').count(),
+      0,
+      'A personal code must disappear while a teammate invitation is being prepared',
+    )
+    assert.equal(await a.button('复制配对码').count(), 0)
+  } finally {
+    release.resolve()
+    await a.page.unroute('**/api/teamspace', slowInvite)
+  }
+  await a.text('新成员配对码').waitFor()
   const invite = await a.field('一次性配对码').inputValue()
+  assert.ok(invite.endsWith('~M') && invite !== personal)
+  console.log('PASS · changing invitation type immediately hides the previous personal code')
   await b.page.getByRole('tab', { name: '配对已有空间' }).click()
   await b.field('配对码').fill(invite)
   await b.field('成员名').fill('周工')
@@ -68,6 +94,27 @@ try {
   console.log('PASS · create, mention, inbox, second member edit and first member live refresh')
   const dialog = (c) => c.page.getByRole('dialog').last()
   const heading = (c, name) => c.page.getByRole('heading', { name, exact: true })
+  await a.button('编辑文档').click()
+  await b.button('编辑文档').click()
+  const localDraft = '三组换型时间为 8 分 40 秒。'
+  const partnerDraft = '二组换型时间为 9 分钟，已复核。'
+  await a.field('正文').fill(localDraft)
+  await b.field('正文').fill(partnerDraft)
+  await b.button('保存文档').click()
+  await dialog(b).waitFor({ state: 'hidden' })
+  await a.button('保存文档').click()
+  await a.button('对比最新版').click()
+  await dialog(a).getByText(partnerDraft, { exact: false }).waitFor()
+  assert.equal(await a.field('正文').inputValue(), localDraft)
+  assert.equal(await dialog(a).getByText('保存中…').count(), 0)
+  await shot(a, 'compare-document')
+  await a.button('保留我的草稿继续编辑').click()
+  await a.field('正文').fill(partnerDraft + '\n\n' + localDraft)
+  await a.field('正文').press('Control+Enter')
+  await dialog(a).waitFor({ state: 'hidden' })
+  await b.text(localDraft).waitFor({ timeout: 16000 })
+  await b.text(partnerDraft).waitFor()
+  console.log('PASS · concurrent document edits show both drafts and a deliberate merge reaches both readers')
   await a.button('基于文档提方案').click()
   await a.field('标题').fill('快换定位销')
   await a.field('待解决的问题').fill('人工找正耗时长，换型时间仍超出目标。')
@@ -132,12 +179,35 @@ try {
   )
   await b.button('收件箱').click()
   await b.text('快换定位销').click({ timeout: 16000 })
+  await a.text('快换定位销').click()
+  await a.button('编辑任务').click()
+  const issueNote = '换型后请补充首件的尺寸记录。'
+  const newBody = issue.body + '\n\n' + issueNote
+  await a.field('任务描述').fill(newBody)
   await b.field('任务状态').selectOption('in_progress')
   await until(
     () => a.api('get', { id: 'QC-1' }),
     (i) => i.details.status === 'in_progress',
     'issue status change',
   )
+  await a.button('保存任务').click()
+  await a.button('对比最新版').click()
+  const summary = dialog(a).locator('.ye-comparison')
+  await summary.waitFor()
+  const fields = await summary.innerText()
+  assert.match(fields, /状态\s*·\s*进行中/)
+  assert.match(fields, /负责人\s*·\s*周工/)
+  assert.doesNotMatch(fields, /\[object Object\]|in_progress|assignee|ideaId/)
+  await shot(a, 'compare-issue')
+  await a.button('保留我的草稿继续编辑').click()
+  assert.equal(await a.field('任务描述').inputValue(), newBody)
+  assert.equal(await dialog(a).getByLabel('状态', { exact: true }).inputValue(), 'in_progress')
+  await a.button('保存任务').click()
+  await dialog(a).waitFor({ state: 'hidden' })
+  await b.text(issueNote).waitFor({ timeout: 16000 })
+  assert.equal((await b.api('get', { id: 'QC-1' })).details.status, 'in_progress')
+  await a.button('返回').click()
+  console.log('PASS · saving a local task edit preserves a teammate’s concurrent status change')
   b.model.calls.push(
     { name: 'teamspace_read', args: { id: 'QC-1' } },
     { name: 'teamspace_bind', args: { id: 'QC-1' } },
@@ -157,6 +227,7 @@ try {
     'DSH returned issue',
   )
   await b.button('允许一次').waitFor()
+  await b.page.getByText(/将当前会话关联到任务.*QC-1.*快换定位销/).waitFor()
   await shot(b, 'approval')
   await b.button('允许一次').click()
   await b.text('已读取试验记录，可以继续跟进。').waitFor()
@@ -169,15 +240,42 @@ try {
   console.log('PASS · real DSH tool loop, explicit write approval and local-only chat identity')
   await a.text('快换定位销').click()
   await a.button('催进度').click({ timeout: 16000 })
+  assert.equal(await a.button('继续本机会话').count(), 0)
+  assert.equal(await a.text('夹具校准跟进').count(), 0)
   await a.button('发送评论').click()
   await b.open()
   await b.button('收件箱').click()
   await b.text('@周工 请更新一下进度，有需要协助的地方吗？').click({ timeout: 16000 })
   await b.button('继续本机会话').waitFor()
   await shot(b, 'issue')
+  const original = (await b.api('get', { id: 'QC-1' })).bindings[0].sessionId
+  await b.button('解除关联').click()
+  await dialog(b).getByRole('button', { name: '解除关联', exact: true }).click()
+  await b.button('关联本机会话').click()
+  await dialog(b).getByPlaceholder('搜索本机会话').fill('夹具校准跟进')
+  await dialog(b).getByText('夹具校准跟进', { exact: true }).click()
+  await b.button('继续本机会话').waitFor()
+  assert.equal((await b.api('get', { id: 'QC-1' })).bindings[0].sessionId, original)
+  console.log('PASS · manual session picker reconnects the original local chat, while the teammate sees no title')
   await b.button('继续本机会话').click()
   await b.text('已读取试验记录，可以继续跟进。').waitFor()
   console.log('PASS · teammate nudge, inbox, resume the same native DSH conversation')
+  const proposed = '待确认的工位编号是 07。'
+  b.model.calls.push({ name: 'teamspace_comment', args: { id: 'QC-1', body: proposed } })
+  await composer.fill('给 QC-1 起草一条评论，发出前让我确认。')
+  await composer.press('Enter')
+  await b.button('拒绝').waitFor()
+  await b.page.getByText(/发布团队评论.*QC-1.*工位编号是 07/).waitFor()
+  await b.button('拒绝').click()
+  await b.button('拒绝').waitFor({ state: 'hidden' })
+  await until(
+    async () => b.model.results.length,
+    (n) => n >= 3,
+    'DSH rejection reaches chat',
+  )
+  assert.equal(b.model.results[2].is_error, true)
+  assert.ok(!(await a.api('get', { id: 'QC-1' })).comments.some((c) => c.body === proposed))
+  console.log('PASS · native DSH denial prevents a proposed comment from reaching teammates')
   await b.open()
   await b.button('项目管理').click()
   await b.text('快换定位销').waitFor()

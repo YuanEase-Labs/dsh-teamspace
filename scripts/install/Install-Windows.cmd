@@ -9,7 +9,7 @@ if not exist "%DSH_DESKTOP_CLI%" set "DSH_DESKTOP_CLI=%ProgramFiles%\DeepSeek Ha
 if not exist "%DSH_DESKTOP_CLI%" goto :missing
 if not exist "%DSH_HOME%\profiles\desktop\package.json" goto :init
 set "YE_TARGET=%DSH_HOME%\yuanease-teamspace\packages\%YE_HASH%-%YE_FILE%"
-"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; if ((Get-FileHash -LiteralPath $env:YE_SOURCE -Algorithm SHA256).Hash -ne $env:YE_HASH) {throw 'Invalid package checksum'}; [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($env:YE_TARGET)) | Out-Null; [IO.File]::Copy($env:YE_SOURCE,$env:YE_TARGET,$true); if ((Get-FileHash -LiteralPath $env:YE_TARGET -Algorithm SHA256).Hash -ne $env:YE_HASH) {throw 'Failed to copy package'}"
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $sha=[Security.Cryptography.SHA256]::Create(); function CheckPackage($file) { $stream=[IO.File]::OpenRead($file); try { if ([BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') -ne $env:YE_HASH) { throw 'Invalid package checksum' } } finally { $stream.Dispose() } }; try { CheckPackage $env:YE_SOURCE; [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($env:YE_TARGET)); [IO.File]::Copy($env:YE_SOURCE,$env:YE_TARGET,$true); CheckPackage $env:YE_TARGET } finally { $sha.Dispose() }"
 if errorlevel 1 goto :invalid
 echo Please fully quit DeepSeek Harness. Installing Teamspace via the Desktop CLI...
 call "%DSH_DESKTOP_CLI%" plugin --profile desktop add --offline "%YE_TARGET%"

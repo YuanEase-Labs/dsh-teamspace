@@ -249,18 +249,23 @@ export function ConvertDialog({ item, team, lib, projects, selected, close, save
   )
 }
 
+const experimentFields = [
+  ['hypothesis', '改进假设', '你预计什么改变会带来改善？'],
+  ['experiment', '验证方法', '对照方案、样本和步骤'],
+  ['criteria', '验收标准', '可观察或量化的目标'],
+  ['outcome', '验证结果', '实测数据、结论和下一步'],
+]
+const dimensions = [
+  ['impact', '影响力'],
+  ['confidence', '把握程度'],
+  ['ease', '可行性'],
+]
 function Experiment({ form, update, rows }) {
   const scores = { 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' }
-  const inputs = [
-    ['hypothesis', '改进假设', '你预计什么改变会带来改善？'],
-    ['experiment', '验证方法', '对照方案、样本和步骤'],
-    ['criteria', '验收标准', '可观察或量化的目标'],
-    ['outcome', '验证结果', '实测数据、结论和下一步'],
-  ]
   return (
     <>
       <div className="ye-pair">
-        {inputs.map(([key, name, placeholder]) => (
+        {experimentFields.map(([key, name, placeholder]) => (
           <Field name={name} key={key}>
             <textarea
               aria-label={name}
@@ -282,11 +287,7 @@ function Experiment({ form, update, rows }) {
         change={(v) => update('sourceIds', v)}
       />
       <div className="ye-three">
-        {[
-          ['impact', '影响力'],
-          ['confidence', '把握程度'],
-          ['ease', '可行性'],
-        ].map(([key, name]) => (
+        {dimensions.map(([key, name]) => (
           <Field key={key} name={name}>
             <Pick label={name} value={form[key]} items={scores} onChange={(v) => update(key, Number(v))} />
           </Field>
@@ -322,6 +323,41 @@ function initialForm(item, kind, seed, selected) {
   }
 }
 
+function LatestValues({ item, team, available }) {
+  const d = item.details
+  const displayName = (id) => {
+    const row = available.find((i) => i.id === id)
+    return row?.identifier || row?.title || '已归档'
+  }
+  let rows = []
+  if (item.kind === 'issue')
+    rows = [
+      ['状态', states[d.status]],
+      ['负责人', member(team, d.assignee)],
+      ['优先级', priorities[d.priority]],
+      ['截止日期', d.due || '未设置'],
+      ['前置任务', d.dependsOn.map(displayName).join('、') || '无'],
+    ]
+  if (item.kind === 'idea')
+    rows = [
+      ['阶段', phases[d.status]],
+      ...dimensions.map(([key, name]) => [name, d[key]]),
+      ['引用文档', d.sources.map((s) => displayName(s.id) + ' · v' + s.version).join('、') || '无'],
+      ...experimentFields.map(([key, name]) => [name, d[key] || '未填写']),
+    ]
+  return (
+    <div className="ye-comparison">
+      <strong>{item.title}</strong>
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          {label} · {value}
+        </div>
+      ))}
+      <div>{item.body}</div>
+    </div>
+  )
+}
+
 export function ItemEditor({
   team,
   item,
@@ -339,7 +375,27 @@ export function ItemEditor({
   const { run, error, busy, setError } = useAction()
   const [form, setForm] = useState(() => initialForm(item, kind, seed, selected))
   const [latest, setLatest] = useState()
+  const base = useRef(form)
   const formRef = useRef()
+  const accept = (keepDraft) => {
+    const current = initialForm(latest, kind, undefined, selected)
+    const merged = { ...current }
+    if (keepDraft) {
+      // Only reapply fields edited here. A new server version may have changed
+      // the assignee or status while this user was editing the description.
+      for (const [key, value] of Object.entries(form)) {
+        const original = base.current[key]
+        const changed = Array.isArray(value)
+          ? value.length !== original.length || value.some((id, i) => id !== original[i])
+          : value !== original
+        if (changed && key !== 'version') merged[key] = value
+      }
+    }
+    base.current = current
+    setForm(merged)
+    setLatest()
+    setError()
+  }
   const update = (key, v) => setForm((old) => ({ ...old, [key]: v }))
   const doc = kind === 'doc',
     idea = kind === 'idea',
@@ -408,8 +464,13 @@ export function ItemEditor({
               对比最新版
             </Button>
           </div>
+        ) : latest ? (
+          <div className="ye-footer ye-between">
+            <span className="ye-note">保留草稿时，未改动的字段会自动更新。</span>
+            <Button onClick={close}>取消</Button>
+          </div>
         ) : (
-          <Footer busy={busy || Boolean(latest)} close={close} error={error} submit={'保存' + kinds[kind]} />
+          <Footer busy={busy} close={close} error={error} submit={'保存' + kinds[kind]} />
         )
       }
     >
@@ -419,40 +480,12 @@ export function ItemEditor({
             <strong>
               {member(team, latest.updatedBy)} 在 {when(latest.updatedAt)} 保存了 v{latest.version}
             </strong>
-            <div className="ye-comparison">
-              {latest.title}
-              {'\n'}
-              {latest.body}
-              {!doc && (
-                <div>
-                  {Object.entries(latest.details)
-                    .filter(([, v]) => v !== null && v !== '')
-                    .map(([k, v]) => (
-                      <div key={k}>
-                        {k} · {String(v)}
-                      </div>
-                    ))}
-                </div>
-              )}
-            </div>
+            <LatestValues item={latest} team={team} available={available} />
             <div className="ye-row ye-wrap">
-              <Small
-                onClick={() => {
-                  setForm(initialForm(latest, kind, undefined, selected))
-                  setLatest()
-                  setError()
-                }}
-              >
+              <Small type="button" onClick={() => accept(false)}>
                 采用最新版
               </Small>
-              <Small
-                variant="outline"
-                onClick={() => {
-                  update('version', latest.version)
-                  setLatest()
-                  setError()
-                }}
-              >
+              <Small type="button" variant="outline" onClick={() => accept(true)}>
                 保留我的草稿继续编辑
               </Small>
             </div>

@@ -26,6 +26,8 @@ node tests/packed.js
 
 The build creates `dist/YuanEase-Teamspace.zip`, an offline plugin tarball and `dist/SHA256SUMS`. The tarball has no install-time scripts or dependencies. The certificate library is bundled with its license notices. Setting `DSH_DESKTOP_CLI` to the absolute path of the Desktop launcher also tests repeated installs in a fresh temporary desktop profile.
 
+A manual **Teamspace CI** run also passes the Linux-built ZIP to a temporary Windows runner. It checks the pinned official Windows Desktop installer digest and signature, extracts its runtime, and runs the real offline installer twice against an isolated profile with a non-ASCII path. This verifies the Desktop CLI, not a graphical Windows session. Update the version, URL and SHA-512 in `tests/desktop-windows.ps1` together when updating the tested Harness build.
+
 ## Two-client acceptance
 
 Install the pinned DSH CLI and pnpm into a test-only directory or point `DSH_BIN` at the Desktop CLI. Set `DSH_SPEC` to an absolute path to test the release tarball. Omitting the variable tests the local checkout.
@@ -34,12 +36,22 @@ Install the pinned DSH CLI and pnpm into a test-only directory or point `DSH_BIN
 npm install --prefix .tmp/harness --no-audit --no-fund --ignore-scripts @deepseek-ai/dsh@0.3.0-rc.4 pnpm@11.28.5
 export PATH="$PWD/.tmp/harness/node_modules/.bin:$PATH"
 ./node_modules/.bin/playwright install chromium --only-shell
-DSH_SPEC="$PWD/dist/dsh-teamspace-0.1.0.tgz" npm run e2e
+export DSH_SPEC="$PWD/dist/dsh-teamspace-0.1.0.tgz"
+npm run e2e
+node tests/standalone.e2e.js
 ```
 
 The test boots two real DSH Web hosts and two isolated browser contexts. A local deterministic model endpoint drives the DSH approval and tool calls without using personal model credentials. It checks pairing, editing, mentions, pinned experiment evidence, issue creation, chat resumption, board controls, revocation, Office downloads, ownership transfer and recovery from a slow host. It uses loopback unless `TEAMSPACE_TEST_HOST` names an address on this machine. Never publish `.tmp/` or raw test logs.
 
+The standalone test starts the server from the tarball. Three DSH profiles verify initial ownership, a second device for the same person, an independent coworker, selective access, mentions, automatic reconnection after restart, and device revocation.
+
 Use a dedicated test machine for an actual cross-device trial. Verify that the second computer receives the change, cannot open somebody else's local chat and loses access after revocation. Please identify which OS and DSH versions were exercised.
+
+## Verify the community index
+
+The root `index.json` pins the Git commit that contains the installable source. Update the version, commit and Unix timestamp after committing the package changes. The README install URL should name the same commit. CI parses the index with the official DSH package. Do not move an existing version to a different commit.
+
+Use `node tests/install.e2e.js` with a DSH binary and Playwright as above to test the live Discover card through installation and activation. Set `TEAMSPACE_REF` to test an index on a public candidate branch or `TEAMSPACE_INSTALL_URL` to test the Add plugin field. Run only against a trusted source. The test uses a fresh temporary profile and requires network access.
 
 ## Pull requests
 
