@@ -1,13 +1,28 @@
-import { networkInterfaces } from 'node:os'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { Device } from './device.js'
+import { check, errorBody } from './common.js'
+
 export const name = 'yuanease-teamspace'
 export const inject = ['tools', 'connection']
-export function apply(ctx) {
+export async function apply(ctx, config = {}) {
+  const root = config.directory || process.env.DSH_TEAMSPACE_HOME || join(process.env.DSH_HOME || join(homedir(),'.dsh'),'yuanease-teamspace')
+  const device = await new Device(root).open()
+  ctx.effect(()=>()=>device.close(),'Teamspace · close server')
+  // Exact Connection routes run after DSH's owner-only authentication and origin checks.
   ctx.connection.fetch.register({
-    path: '/api/teamspace', methods: ['POST'], requestBody: 'buffered',
+    path:'/api/teamspace',methods:['POST'],requestBody:'buffered',
     async fetch(request) {
-      const input = await request.json()
-      if (input.op === 'status') return Response.json({ connected: false, addresses: Object.values(networkInterfaces()).flat().filter(n => n.family === 'IPv4').map(n => n.address) })
-      return Response.json({error: 'Unknown action'}, {status:400})
+      const headers = {'Cache-Control':'no-store'}
+      try {
+        check(request.headers.get('content-type')==='application/json','请求格式不正确',415)
+        const body = await request.json().catch(()=>null)
+        const value = await device.request(body,request.signal)
+        return Response.json(value,{headers})
+      } catch(e) {
+        const {status,body} = errorBody(e)
+        return Response.json(body,{status,headers})
+      }
     }
   })
 }
