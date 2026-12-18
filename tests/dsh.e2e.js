@@ -241,6 +241,26 @@ try {
   assert.equal(saved.suggestedFilename(), fixture.name)
   assert.deepEqual(readFileSync(await saved.path()), fixture.buffer)
   console.log('PASS · Office source import, DSH preview, notes and byte-identical download on a second client')
+  await a.button('管理资料库权限').click()
+  await dialog(a).getByText('移交资料库').click()
+  await a.field('新所有者').selectOption({ label: '周工' })
+  await a.button('移交').click()
+  await a.button('确认移交').click()
+  await dialog(a).waitFor({ state: 'hidden' })
+  assert.equal((await a.api('overview')).libraries[0].access, 'edit')
+  await b.button('管理资料库权限').waitFor({ timeout: 16000 })
+  console.log('PASS · hand over a library to an existing editor, retain only editing privileges')
+  const slow = async (route) => {
+    if (route.request().postDataJSON()?.op !== 'overview') return route.continue()
+    await new Promise((resolve) => setTimeout(resolve, 7100))
+    await route.fulfill({ status: 503, json: { error: '主机暂时离线', code: 'unreachable' } }).catch(() => {})
+  }
+  await b.page.route('**/api/teamspace', slow)
+  await b.button('连接设置').waitFor({ timeout: 19000 })
+  await b.page.unroute('**/api/teamspace', slow)
+  await b.button('重试').click()
+  await b.button('连接设置').waitFor({ state: 'hidden' })
+  console.log('PASS · slow main host reports an outage and retry recovers the team')
   assert.deepEqual([...a.errors, ...b.errors], [])
 } catch (e) {
   for (const [i, c] of clients.entries()) {

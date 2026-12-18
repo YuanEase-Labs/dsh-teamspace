@@ -4,6 +4,7 @@ import {
   Input,
   Small,
   Dialog,
+  Confirm,
   Field,
   Pick,
   Tag,
@@ -41,8 +42,11 @@ export function LibraryDialog({ team, initial, close, refresh, navigate }) {
   const [title, setTitle] = useState(initial?.title || '')
   const [teamRole, setRole] = useState(initial?.teamRole || 'none')
   const [grants, setGrants] = useState(initial?.grants || {})
+  const [recipient, setRecipient] = useState('')
+  const [transferring, setTransfer] = useState(false)
   const { run, error, busy } = useAction()
   const others = team.members.filter((m) => m.id !== team.me.id)
+  const editors = others.filter((m) => initial?.editors.includes(m.id))
   const save = (e) => {
     e.preventDefault()
     run(async () => {
@@ -109,7 +113,43 @@ export function LibraryDialog({ team, initial, close, refresh, navigate }) {
             </div>
           ))}
         </div>
+        {initial && (
+          <details className="ye-choice">
+            <summary>移交资料库</summary>
+            {editors.length ? (
+              <div className="ye-stack">
+                <span className="ye-note">仅可移交给已保存的编辑者。请先保存权限变更。</span>
+                <div className="ye-row">
+                  <Pick
+                    label="新所有者"
+                    items={{ '': '选择编辑者', ...pairs(editors) }}
+                    value={recipient}
+                    onChange={setRecipient}
+                  />
+                  <Small variant="outline" disabled={!recipient} onClick={() => setTransfer(true)}>
+                    移交
+                  </Small>
+                </div>
+              </div>
+            ) : (
+              <span className="ye-note">请先授予其他成员编辑权限并保存。</span>
+            )}
+          </details>
+        )}
       </form>
+      {transferring && (
+        <Confirm
+          title={'将资料库移交给 @' + member(team, recipient) + '？'}
+          description="你将保留编辑权限。新所有者可以更改所有成员的权限。未保存的修改会丢失。"
+          submit="确认移交"
+          close={() => setTransfer(false)}
+          act={async () => {
+            await call('library.transfer', { id: initial.id, version: initial.version, memberId: recipient })
+            await refresh()
+            close()
+          }}
+        />
+      )}
     </Dialog>
   )
 }
@@ -139,13 +179,13 @@ function Links({ rows, values, change, label }) {
 }
 
 const assignmentKeys = ['assignee', 'priority', 'due']
-function Assignment({ team, form, update }) {
+function Assignment({ team, lib, form, update }) {
   return (
     <div className="ye-three">
       <Field name="负责人">
         <Pick
           label="负责人"
-          items={{ '': '未指派', ...pairs(team.members) }}
+          items={{ '': '未指派', ...pairs(team.members.filter((m) => lib.editors.includes(m.id))) }}
           value={form.assignee}
           onChange={(v) => update('assignee', v)}
         />
@@ -165,7 +205,7 @@ function Assignment({ team, form, update }) {
   )
 }
 
-export function ConvertDialog({ item, team, projects, selected, close, saved, create }) {
+export function ConvertDialog({ item, team, lib, projects, selected, close, saved, create }) {
   const { run, error, busy } = useAction()
   const [form, setForm] = useState({ projectId: selected?.id, priority: 'medium', assignee: '', due: '' })
   const update = (key, v) => setForm((old) => ({ ...old, [key]: v }))
@@ -193,7 +233,7 @@ export function ConvertDialog({ item, team, projects, selected, close, saved, cr
                 onChange={(v) => update('projectId', v)}
               />
             </Field>
-            <Assignment {...{ team, form, update }} />
+            <Assignment {...{ team, lib, form, update }} />
             <div className="ye-note">任务会保留验证记录，并链接回这条方案。</div>
           </>
         ) : (
@@ -486,7 +526,7 @@ export function ItemEditor({
         {idea && <Experiment {...{ form, update }} rows={available} />}
         {issue && (
           <>
-            <Assignment {...{ team, form, update }} />
+            <Assignment {...{ team, lib, form, update }} />
             <Links
               rows={available.filter(
                 (i) => i.kind === 'issue' && i.projectId === form.projectId && i.id !== item?.id,

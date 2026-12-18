@@ -153,7 +153,7 @@ export function Welcome({ status, onReady }) {
   )
 }
 
-export function ConnectionForm({ status, onReady, refresh, error }) {
+export function ConnectionForm({ status, onReady, refresh, error, lastMemberDevice = false }) {
   const [host, setHost] = useState(
     status.hosting && !status.addresses.includes(status.host) ? status.addresses[0] : status.host,
   )
@@ -192,7 +192,9 @@ export function ConnectionForm({ status, onReady, refresh, error }) {
           description={
             error
               ? '本机会话关联将被清除。若主机离线，请让管理员撤销本机的访问权。'
-              : '本机关联会被清除。再次连接需要新的配对码。'
+              : lastMemberDevice
+                ? '这是你的最后一台设备。解除后将退出团队，重新加入需要重新授权。换机请先配对新设备。'
+                : '本机关联会被清除。再次连接需要新的配对码。'
           }
           act={async () => onReady(await call('leave', { forget: Boolean(error) }))}
         />
@@ -292,6 +294,7 @@ export function SettingsDialog({ team, status, close, refresh, onReady, initial 
   const [tab, setTab] = useState(initial)
   const [revoke, setRevoke] = useState()
   const owner = team.me.role === 'owner'
+  const lastDevice = (id) => team.devices.filter((d) => d.memberId === id).length === 1
   const act = async () => {
     await call(
       revoke.device ? 'revokeDevice' : 'revoke',
@@ -341,6 +344,10 @@ export function SettingsDialog({ team, status, close, refresh, onReady, initial 
                 </div>
                 {d.id === team.me.deviceId ? (
                   <Tag tone="success">本机</Tag>
+                ) : d.hosting ? (
+                  <Tag>托管主机</Tag>
+                ) : lastDevice(d.memberId) ? (
+                  <span className="ye-note">最后一台设备 · 请从成员页移出</span>
                 ) : (
                   <Small onClick={() => setRevoke({ ...d, device: true })}>撤销设备</Small>
                 )}
@@ -356,6 +363,7 @@ export function SettingsDialog({ team, status, close, refresh, onReady, initial 
               <Tag tone="success">{status.hosting ? '本机托管' : '已加密连接'}</Tag>
             </div>
             <ConnectionForm
+              lastMemberDevice={!owner && lastDevice(team.me.id)}
               status={status}
               onReady={async (v) => {
                 await onReady(v)
@@ -371,7 +379,7 @@ export function SettingsDialog({ team, status, close, refresh, onReady, initial 
           description={
             revoke.device
               ? '该设备需重新配对，成员的其他设备仍可使用。'
-              : '此成员的全部设备将失去访问权。已创建的内容会保留。'
+              : '此人的所有设备将失去访问权。请先让对方移交资料库，否则原有的共享权限将被冻结。'
           }
           submit={revoke.device ? '撤销' : '移出团队'}
           act={act}

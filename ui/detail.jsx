@@ -66,9 +66,15 @@ function Threads({ item, team, draft, setDraft, focus, update }) {
   const { run, busy, error } = useAction()
   const allowed = mayComment(item.access) && !item.archived
   const match = draft.match(/(?:^|\s)@([\p{L}\p{N}_-]*)$/u)
+  const readers = team.libraries.find((l) => l.id === item.libraryId)?.readers ?? []
   const suggestions = match
     ? team.members
-        .filter((m) => m.id !== team.me.id && m.name.toLowerCase().startsWith(match[1].toLowerCase()))
+        .filter(
+          (m) =>
+            readers.includes(m.id) &&
+            m.id !== team.me.id &&
+            m.name.toLowerCase().startsWith(match[1].toLowerCase()),
+        )
         .slice(0, 8)
     : []
   const post = () =>
@@ -250,7 +256,7 @@ function Sessions({ team, ctx, item, nudge, update, ask }) {
         item.details.assignee !== team.me.id &&
         !others.includes(item.details.assignee) &&
         allowed &&
-        team.members.some((m) => m.id === item.details.assignee) && (
+        team.libraries.find((l) => l.id === item.libraryId)?.readers.includes(item.details.assignee) && (
           <Small variant="outline" onClick={() => nudge(item.details.assignee)}>
             提醒负责人
           </Small>

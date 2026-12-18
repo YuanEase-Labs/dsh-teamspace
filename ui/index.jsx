@@ -21,6 +21,7 @@ import {
   pages,
   mayEdit,
 } from './common.jsx'
+import { readOverview } from './overview.js'
 import { Welcome, ConnectionForm, SettingsDialog } from './setup.jsx'
 import { LibraryDialog, ItemEditor, ConvertDialog } from './editor.jsx'
 import { Catalog, Inbox } from './catalog.jsx'
@@ -99,13 +100,15 @@ function Space({ ctx }) {
   const [team, setTeam] = useState()
   const [error, setError] = useState()
   const seq = useRef(0)
+  const pending = useRef(false)
   const refresh = useCallback(async (next) => {
     const request = ++seq.current
+    pending.current = true
     try {
       const state = next || (await call('status'))
       if (seq.current !== request) return
       setStatus(state)
-      const value = state.connected ? await call('overview') : null
+      const value = state.connected ? await readOverview(call) : null
       if (seq.current !== request) return
       setTeam(value)
       setError()
@@ -114,12 +117,14 @@ function Space({ ctx }) {
       if (seq.current !== request) return
       setError(e)
       if (e.status === 401 || e.status === 403) setTeam(null)
+    } finally {
+      if (seq.current === request) pending.current = false
     }
   }, [])
   useEffect(() => {
     refresh()
     const poll = () => {
-      if (!document.hidden) refresh()
+      if (!document.hidden && !pending.current) refresh()
     }
     const timer = setInterval(poll, 6000)
     document.addEventListener('visibilitychange', poll)
