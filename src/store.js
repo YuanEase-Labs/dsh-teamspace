@@ -1,3 +1,4 @@
+import { Workspace } from './workspace.js'
 import { DatabaseSync } from 'node:sqlite'
 import { chmodSync } from 'node:fs'
 import { check, digest, handle, now, present, requireAccess, secret, uid, word } from './common.js'
@@ -29,6 +30,7 @@ export class Store {
     const existing = this.one('SELECT * FROM team')
     if (!existing) this.run('INSERT INTO team VALUES (?,?)',uid(),word(teamName,'空间名',60))
     this.team = this.one('SELECT * FROM team')
+    this.workspace = new Workspace(this)
   }
   one(sql, ...args) { return this.db.prepare(sql).get(...args) }
   all(sql, ...args) { return this.db.prepare(sql).all(...args) }
@@ -69,6 +71,7 @@ export class Store {
       memberId = uid()
       const role = valid.issuer ? 'member' : 'owner'
       this.run('INSERT INTO members VALUES (?,?,?,?,NULL)',memberId,h,role,now())
+      if(role==='owner') this.workspace.updateLibrary({id:memberId},{title:'团队共享',teamRole:'edit'})
     }
     this.run('DELETE FROM invites WHERE id=?',valid.id)
     const token = secret(), deviceId = uid()
@@ -89,6 +92,7 @@ export class Store {
   overview(me) {
     return {
       team:this.team.name, teamId:this.team.id, me, members:this.members(),
+      ...this.workspace.overview(me),
       devices:this.all('SELECT id,memberId,label,joined FROM devices WHERE revoked IS NULL AND (memberId=? OR ?=1)',me.id,+(me.role==='owner')),
       invites:this.all('SELECT id,expires,asMember FROM invites WHERE expires>? AND (issuer=? OR ?=1)',now(),me.id,+(me.role==='owner')),
     }
@@ -126,9 +130,8 @@ export class Store {
           this.run('DELETE FROM invites WHERE issuer=?',device.memberId)
           return {ok:true}
         }
-        default: return this.action(me,input)
+        default: return this.workspace.action(me,input)
       }
     })
   }
-  action() { check(false, '不支持此操作') }
 }
