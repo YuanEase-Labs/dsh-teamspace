@@ -13,7 +13,7 @@ The interface is in Simplified Chinese. Tested against [DeepSeek Harness Desktop
 **Online**　Open **Plugins → Add plugin**, paste the following pinned Git address, select **Install** and then **Enable now**. You need access to GitHub and the package registry.
 
 ```text
-git+https://github.com/YuanEase-Labs/dsh-teamspace.git#d9d045abe7bdd715772a457f8b5beb2af1dcba10
+git+https://github.com/YuanEase-Labs/dsh-teamspace.git#a985ce2df563027e0424fc5fdea381571399dbe9
 ```
 
 To browse updates in Discover, enable the experimental **Custom plugin indexes** bundle. Add `https://github.com/YuanEase-Labs/dsh-teamspace` as an index source, leave the Git reference and path empty, and close the dialog. This is a community index. Only add sources you trust.

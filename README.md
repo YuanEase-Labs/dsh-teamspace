@@ -18,7 +18,7 @@
 打开 **插件 → 添加插件**，把下方地址粘到「包名或地址」，核对来源，点 **安装 → 立即启用**。点侧栏 **团队空间** 即可开始。
 
 ```text
-git+https://github.com/YuanEase-Labs/dsh-teamspace.git#d9d045abe7bdd715772a457f8b5beb2af1dcba10
+git+https://github.com/YuanEase-Labs/dsh-teamspace.git#a985ce2df563027e0424fc5fdea381571399dbe9
 ```
 
 此地址固定到 v0.1.0 的插件源码，安装时需能访问 GitHub 和包注册表。团队内网无法联网时，请用下方的离线包。
