@@ -1,0 +1,21 @@
+services:
+  teamspace:
+    build: .
+    command:
+      - --host
+      - ${TEAMSPACE_IP:?Set TEAMSPACE_IP to the LAN IPv4 address of the server}
+      - --team
+      - ${TEAMSPACE_NAME:-Teamspace}
+    ports:
+      - "${TEAMSPACE_IP}:47821:47821"
+    volumes:
+      - teamspace-data:/data
+    read_only: true
+    restart: unless-stopped
+    init: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  teamspace-data:
