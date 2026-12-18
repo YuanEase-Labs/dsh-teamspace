@@ -1,0 +1,89 @@
+{
+  "format": 1,
+  "title": {
+    "en": "YuanEase Labs",
+    "zh": "YuanEase Labs"
+  },
+  "description": {
+    "en": "Team collaboration on your local network.",
+    "zh": "在团队内网使用 DSH 协作。"
+  },
+  "metadata": {
+    "categories": {
+      "collaboration": {
+        "title": {
+          "en": "Collaboration",
+          "zh": "团队协作"
+        }
+      }
+    },
+    "labels": {
+      "lan": {
+        "title": {
+          "en": "Self-hosted",
+          "zh": "内网部署"
+        }
+      },
+      "knowledge": {
+        "title": {
+          "en": "Knowledge",
+          "zh": "资料库"
+        }
+      },
+      "innovation": {
+        "title": {
+          "en": "Innovation",
+          "zh": "创新工坊"
+        }
+      },
+      "projects": {
+        "title": {
+          "en": "Projects",
+          "zh": "项目管理"
+        }
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "dsh-teamspace",
+      "title": {
+        "en": "YuanEase Teamspace",
+        "zh": "团队空间"
+      },
+      "description": {
+        "en": "Share documents on your LAN, turn experiments into issues and resume a local DSH chat from a task.",
+        "zh": "共用内网资料库，把验证过的方案转成任务，从任务回到本机 DSH 会话。"
+      },
+      "author": "YuanEase Labs",
+      "homepage": "https://github.com/YuanEase-Labs/dsh-teamspace",
+      "repository": {
+        "url": "https://github.com/YuanEase-Labs/dsh-teamspace"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIj4KICA8cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHJ4PSIxMSIgZmlsbD0iIzIxNTZjYyIvPgogIDxwYXRoIGQ9Ik0xMSAxMnYyLjZjMCA0LjMgOSA0LjEgOSA5LjJWMjltOS0xN3YyLjZjMCA0LjMtOSA0LjEtOSA5LjIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzLjEiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxjaXJjbGUgY3g9IjExIiBjeT0iMTEiIHI9IjQiIGZpbGw9IiNmZmYiLz4KICA8Y2lyY2xlIGN4PSIyOSIgY3k9IjExIiByPSI0IiBmaWxsPSIjOTFlZmRjIi8+CiAgPHJlY3QgeD0iMTYiIHk9IjI1IiB3aWR0aD0iOCIgaGVpZ2h0PSI4IiByeD0iMi42IiBmaWxsPSIjZmZmIi8+Cjwvc3ZnPgo=",
+      "metadata": {
+        "category": "collaboration",
+        "labels": [
+          "lan",
+          "knowledge",
+          "innovation",
+          "projects"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1797584611,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/YuanEase-Labs/dsh-teamspace",
+            "commit": "d9d045abe7bdd715772a457f8b5beb2af1dcba10"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.4 <0.4.0"
+          }
+        }
+      ]
+    }
+  ]
+}
