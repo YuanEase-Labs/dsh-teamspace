@@ -51,12 +51,54 @@ export class Device {
       throw e
     } finally {this.busy=false}
   }
+  async changeConnection(input,signal) {
+    check(!this.busy,'连接正在更新',409)
+    this.busy=true
+    const local=this.config
+    let next
+    try {
+      if(input.op==='leave') {
+        check(!local.hosting,'主机需保留管理员连接',409)
+        try {
+          await send({...local.server,token:local.token},{op:'leave'},signal)
+        } catch(e) {
+          if(e.status!==401 && !(input.forget===true && e.code==='unreachable')) throw e
+        }
+        this.save(null)
+        return this.status()
+      }
+      const dest=endpoint(input.host,input.port,local.hosting)
+      let server={...local.server,...dest}
+      if(local.hosting) {
+        check(addresses().includes(dest.host),'请选择这台电脑上的内网地址')
+        if(this.hub && local.server.host===dest.host && local.server.port===dest.port) return this.status()
+        // Bind and prove the new endpoint before touching the working listener.
+        next=await startHub({dir:this.hubDir,...dest})
+        server=next.info
+      }
+      const who=await send({...server,token:local.token},{op:'ping'},signal)
+      check(who.teamId===local.teamId && who.memberId===local.memberId,'主机身份不匹配',409)
+      this.save({...local,server})
+      if(next) {
+        const previous=this.hub
+        this.hub=next
+        this.startError=undefined
+        next=null
+        await previous?.close()
+      }
+      return this.status()
+    } finally {
+      this.busy=false
+      await next?.close()
+    }
+  }
   async request(input,signal) {
     check(input && typeof input==='object' && !Array.isArray(input) && typeof input.op==='string','请选择要执行的操作')
     if (input.op==='status') return this.status()
     if (input.op==='create'||input.op==='join') return this.setup(input,signal)
     const local = this.config
     check(local,'请先在团队空间创建或配对主机',409,'setup')
+    if(input.op==='relocate'||input.op==='leave') return this.changeConnection(input,signal)
     if (this.startError) throw this.startError
     const target = {...local.server,token:local.token}
     // The DSH session ID only crosses the local owner route. A host sees opaque per-device links.

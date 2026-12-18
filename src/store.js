@@ -104,6 +104,15 @@ export class Store {
       const me = this.authenticate(token)
       switch(input.op) {
         case 'overview': return this.overview(me)
+        case 'ping': return {teamId:this.team.id,memberId:me.id}
+        case 'unread': return {unread:this.workspace.inbox(me).unread}
+        case 'leave': {
+          if(me.role==='owner') check(this.one('SELECT id FROM devices WHERE memberId=? AND id<>? AND revoked IS NULL',me.id,me.deviceId),
+            '这是最后一台管理员设备，请先配对另一台',409)
+          this.run('UPDATE devices SET revoked=? WHERE id=?',now(),me.deviceId)
+          this.run('DELETE FROM invites WHERE issuer=?',me.id)
+          return {ok:true}
+        }
         case 'invite': {
           requireAccess(me.role === 'owner' || input.personal === true)
           return this.newInvite(me.id,input.personal === true ? me.id : null)
