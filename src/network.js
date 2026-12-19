@@ -3,6 +3,7 @@ import { X509Certificate } from 'node:crypto'
 import { checkServerIdentity } from 'node:tls'
 import { join } from 'node:path'
 import { once } from 'node:events'
+import { extractionQueue } from './extraction.js'
 import { Store } from './store.js'
 import {
   Failure,
@@ -113,6 +114,7 @@ export async function startHub({ dir, host = '127.0.0.1', port = 47821, team, co
   const pair = await identity(dir)
   const store = new Store(join(dir, 'team.sqlite'), team)
   store.hostDeviceId = hostDeviceId
+  const queue = extractionQueue(store)
   const attempts = new Map()
   const server = createServer(
     { ...pair, minVersion: 'TLSv1.3', requestTimeout: 15000, headersTimeout: 8000, handshakeTimeout: 8000 },
@@ -140,6 +142,7 @@ export async function startHub({ dir, host = '127.0.0.1', port = 47821, team, co
         const data = await bodyOf(req, token ? maxRequest : 4096)
         if (!token && data?.op !== 'join') throw new Failure(401, 'unauthorized', '请先配对设备')
         answer(res, 200, store.dispatch(token, data))
+        if (data.op === 'doc.save' && data.source) queue.run()
       } catch (e) {
         const { status, body } = errorBody(e)
         if (!res.destroyed) answer(res, status, body)
@@ -151,6 +154,7 @@ export async function startHub({ dir, host = '127.0.0.1', port = 47821, team, co
   try {
     server.listen(port, container ? '0.0.0.0' : host)
     await once(server, 'listening')
+    queue.run()
     const info = {
       host,
       port: server.address().port,
@@ -165,10 +169,12 @@ export async function startHub({ dir, host = '127.0.0.1', port = 47821, team, co
         const stopped = new Promise((resolve) => server.close(resolve))
         server.closeAllConnections()
         await stopped
+        await queue.stop()
         store.close()
       },
     }
   } catch (e) {
+    await queue.stop()
     store.close()
     server.close()
     throw failure(e)

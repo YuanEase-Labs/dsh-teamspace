@@ -24,6 +24,7 @@ import {
 import { readOverview } from './overview.js'
 import { Welcome, ConnectionForm, SettingsDialog } from './setup.jsx'
 import { LibraryDialog, ItemEditor, ConvertDialog } from './editor.jsx'
+import { KnowledgeView } from './knowledge.jsx'
 import { Catalog, Inbox } from './catalog.jsx'
 import { Detail } from './detail.jsx'
 import css from './space.css'
@@ -176,7 +177,7 @@ function Dashboard({ ctx, team, status, error, refresh }) {
   const [trail, setTrail] = useState([])
   const lib = team.libraries.find((l) => l.id === libId) || team.libraries[0]
   const openedKind = detail?.kind || team.items.find((i) => i.id === detail?.id)?.kind
-  const activePage = openedKind === 'project' ? 'issue' : openedKind || page
+  const activePage = openedKind === 'project' ? 'issue' : openedKind || (page === 'knowledge' ? 'doc' : page)
   const available = team.items.filter((i) => i.libraryId === lib?.id)
   const projects = available.filter((i) => i.kind === 'project')
   const selected = projects.find((p) => p.id === project) || projects[0]
@@ -186,7 +187,15 @@ function Dashboard({ ctx, team, status, error, refresh }) {
     if (target.libraryId) setLibrary(target.libraryId)
     if (target.projectId) setProject(target.projectId)
     if (!replace) setTrail((prev) => [...prev, detail])
-    setDetail({ id: target.id, kind: target.kind, libraryId: target.libraryId, version })
+    setDetail({
+      id: target.id,
+      kind: target.kind,
+      libraryId: target.libraryId,
+      version,
+      hit: target.citation
+        ? { version: target.version, locator: target.locator, text: target.text, source: target.source }
+        : undefined,
+    })
     close()
   }
   const back = () => {
@@ -347,6 +356,8 @@ function Dashboard({ ctx, team, status, error, refresh }) {
         <Detail key={detail.id + '-' + detail.version} {...props} target={detail} />
       ) : page === 'inbox' ? (
         <Inbox {...props} />
+      ) : lib && page === 'knowledge' ? (
+        <KnowledgeView key={lib.id} {...props} />
       ) : lib ? (
         <Catalog key={page + lib.id} {...props} />
       ) : (

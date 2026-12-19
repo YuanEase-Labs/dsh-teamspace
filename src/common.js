@@ -98,8 +98,19 @@ export function saveSettings(path, value) {
     throw e
   }
 }
-export function failure(e) {
+export function failure(e, platform = process.platform) {
   if (e instanceof Failure) return e
+  if (
+    platform === 'darwin' &&
+    ['EHOSTUNREACH', 'ENETUNREACH', 'EACCES', 'EPERM'].includes(e.code) &&
+    e.syscall === 'connect'
+  ) {
+    return new Failure(
+      503,
+      'unreachable',
+      '请检查主机地址，并在「系统设置 → 隐私与安全性 → 本地网络」允许 DeepSeek Harness 后重试',
+    )
+  }
   if (e.code === 'EADDRINUSE') return new Failure(409, 'port_in_use', '端口已占用，请选择其他端口')
   if (
     [

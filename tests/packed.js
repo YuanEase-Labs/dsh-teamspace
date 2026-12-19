@@ -4,6 +4,8 @@ import { readFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { pdf, office } from './documents.js'
+import { until } from './dsh-host.js'
 import { digest } from '../src/common.js'
 
 const path = resolve(process.argv[2] || 'dist')
@@ -43,6 +45,20 @@ try {
     await host.request({ op: 'create', team: '测试空间', name: '甲', port: 0 })
     await guest.request({ op: 'join', name: '乙', invite: (await host.request({ op: 'invite' })).invite })
     assert.equal((await guest.request({ op: 'overview' })).members.length, 2)
+    const libraryId = (await host.request({ op: 'overview' })).libraries[0].id
+    for (const [name, data, query] of [
+      ['复核.pdf', pdf(), 'pressure'],
+      ['记录.docx', office({ 'word/document.xml': '<document><p><t>检验合格</t></p></document>' }), '检验合格'],
+    ]) {
+      const { id } = await host.request({ op: 'doc.save', libraryId, title: name, source: { name, data } })
+      const item = await until(
+        () => guest.request({ op: 'get', id }),
+        (i) => i.extraction !== 'pending',
+        'packed extraction',
+      )
+      assert.equal(item.extraction, 'ready', name)
+      assert.equal((await guest.request({ op: 'knowledge.context', query })).sources[0].id, id)
+    }
   } finally {
     await guest.close()
     await host.close()

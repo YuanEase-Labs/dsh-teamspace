@@ -1,6 +1,6 @@
 {
   "name": "dsh-teamspace",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "YuanEase Teamspace • Shared documents, experiments and issues for small teams on DeepSeek Harness",
   "keywords": [
     "dsh-plugin",
@@ -70,7 +70,10 @@
     "start": "node bin/teamspace.js serve"
   },
   "dependencies": {
-    "selfsigned": "5.5.0"
+    "saxes": "6.0.0",
+    "selfsigned": "5.5.0",
+    "unpdf": "3.1.0",
+    "yauzl": "3.4.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

@@ -38,7 +38,7 @@ Install the pinned DSH CLI and pnpm into a test-only directory or point `DSH_BIN
 npm install --prefix .tmp/harness --no-audit --no-fund --ignore-scripts @deepseek-ai/dsh@0.3.0-rc.4 pnpm@11.28.5
 export PATH="$PWD/.tmp/harness/node_modules/.bin:$PATH"
 ./node_modules/.bin/playwright install chromium --only-shell
-export DSH_SPEC="$PWD/dist/dsh-teamspace-0.1.0.tgz"
+export DSH_SPEC="$PWD/dist/dsh-teamspace-0.2.0.tgz"
 npm run e2e
 node tests/standalone.e2e.js
 ```

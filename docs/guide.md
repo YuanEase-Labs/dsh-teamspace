@@ -2,7 +2,7 @@
 
 一台内网主机，多个 DeepSeek Harness 客户端。用「夹具校准」示例，走一遍配对、授权、协作编辑、任务催办和返回原会话。
 
-**Teamspace 0.1.0 · DSH 0.3.0-rc.4**　[下载 PDF](Teamspace-guide.zh-CN.pdf) · [安装包](https://github.com/YuanEase-Labs/dsh-teamspace/releases/latest/download/YuanEase-Teamspace.zip) · [主机部署与备份](hosting.md#server)
+**Teamspace 0.2.0 · DSH 0.3.0-rc.4**　[新版知识检索、图谱和四机实测](knowledge.md) · [基础操作 PDF（0.1.0）](Teamspace-guide.zh-CN.pdf) · [安装包](https://github.com/YuanEase-Labs/dsh-teamspace/releases/latest/download/YuanEase-Teamspace.zip) · [主机部署与备份](hosting.md#server)
 
 截图来自示例空间。先用两名成员练习共享和催办，再用四名成员对比不同权限。成员名、任务和测量结果均为演示数据。
 

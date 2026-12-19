@@ -1,3 +1,4 @@
+import { Graph } from './knowledge.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Original } from './original.jsx'
 import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -455,6 +456,7 @@ export function Detail(props) {
   const { ctx, team, refresh, jump, back, create, target, setDialog } = props
   const [item, setItem] = useState()
   const [message, setMessage] = useState()
+  const [graph, setGraph] = useState(false)
   const [history, setHistory] = useState(false)
   const [confirmation, setConfirmation] = useState()
   const [draft, setDraft] = useState('')
@@ -594,9 +596,30 @@ export function Detail(props) {
             <Avatar name={member(team, item.updatedBy)} />
             {member(team, item.updatedBy)} · {when(item.updatedAt)} 更新 · {roles[item.access]}
           </div>
+          {target.hit && !historic && (
+            <div className="ye-panel ye-stack">
+              <div className="ye-between ye-wrap">
+                <strong>
+                  检索出处 · v{target.hit.version} · {target.hit.locator}
+                </strong>
+                {target.hit.version !== item.version && doc && (
+                  <Small onClick={() => jump(item, target.hit.version)}>查看引用版本</Small>
+                )}
+              </div>
+              {target.hit.version === item.version && <div className="ye-note">{target.hit.text}</div>}
+            </div>
+          )}
           {doc && item.details.file && <Original item={item} />}
           <DocumentText body={item.body} />
           <Links {...props} item={item} />
+          {!item.archived && !historic && (
+            <Small icon={Link} onClick={() => setGraph(true)}>
+              知识图谱
+            </Small>
+          )}
+          {graph && !item.archived && !historic && (
+            <Graph item={item} team={team} jump={jump} close={() => setGraph(false)} />
+          )}
         </article>
         <aside>
           <Facts {...props} {...{ item, editable, update }} />

@@ -50,7 +50,17 @@ export function Original({ item }) {
         <div className="ye-row">
           <Folder size={18} />
           <span>
-            {file.name} <span className="ye-note"> · {Math.ceil(file.size / 1024)} KB</span>
+            {file.name}{' '}
+            <span className="ye-note">
+              {' '}
+              · {Math.ceil(file.size / 1024)} KB ·{' '}
+              {{
+                pending: '正在提取文字',
+                ready: '原文可检索',
+                failed: '提取失败，可补充协作笔记',
+                empty: '无可提取文字，可补充协作笔记',
+              }[item.extraction] ?? '仅检索协作笔记'}
+            </span>
           </span>
         </div>
         <div className="ye-row">

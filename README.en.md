@@ -15,7 +15,7 @@ The interface is in Simplified Chinese. Tested against [DeepSeek Harness Desktop
 **Online**　Open **Plugins → Add plugin**, paste the following pinned Git address, select **Install** and then **Enable now**. You need access to GitHub and the package registry.
 
 ```text
-git+https://github.com/YuanEase-Labs/dsh-teamspace.git#a985ce2df563027e0424fc5fdea381571399dbe9
+git+https://github.com/YuanEase-Labs/dsh-teamspace.git#v0.2.0
 ```
 
 To browse updates in Discover, enable the experimental **Custom plugin indexes** bundle. Add `https://github.com/YuanEase-Labs/dsh-teamspace` as an index source, leave the Git reference and path empty, and close the dialog. This is a community index. Only add sources you trust.
@@ -31,7 +31,7 @@ The scripts are unsigned. If local policy prevents launching scripts, place the 
 
 ## Use a dedicated host
 
-Download the release tarball on a machine with Node.js 24.22.3 or compatible Node 24. Extract with `tar xzf dsh-teamspace-0.1.0.tgz`. Run the following, replacing the address with the machine's private LAN address.
+Download the release tarball on a machine with Node.js 24.22.3 or compatible Node 24. Extract with `tar xzf dsh-teamspace-0.2.0.tgz`. Run the following, replacing the address with the machine's private LAN address.
 
 ```sh
 node package/bin/teamspace.js serve --host 192.168.1.20 --team "Design" --data "$HOME/teamspace-data"
@@ -45,10 +45,16 @@ Pair the first administrator using the private file `first-pairing.txt` in that 
 - **创新工坊 · Workshop**. Link an exact document revision to an experiment. Record the hypothesis, method, success criteria and outcome. Score impact, confidence and ease. Turn the proposal into a linked issue.
 - **项目管理 · Projects**. Manage dependencies, owners, priorities and due dates on a board or in a list. Use **关联本机会话** to link a local session, **催进度** to draft a mention, and **继续本机会话** on the original device to resume it.
 
-Try “Read issue QC-1 in Teamspace, link this chat and suggest the next experiment.” The eleven native tools share the same access checks as the UI. Writes request approval in DSH. Pairing and access administration are kept out of the tool catalog.
+Try “Read issue QC-1 in Teamspace, link this chat and suggest the next experiment.” The fourteen native tools share the same access checks as the UI. Writes request approval in DSH. Pairing and access administration are kept out of the tool catalog.
 
 ## Trust and scope
 
 Each device verifies the pinned host certificate over TLS 1.3. The hub stores collaborative data in SQLite. Local chat IDs stay on the originating device. The hub and its backups contain readable team data, so protect them with disk encryption and OS access controls. Content retrieved for an agent may be sent to the model provider configured in DSH. See [Security](SECURITY.md).
 
 An independent community plugin from YuanEase Labs. No affiliation with DeepSeek. [Contributions](CONTRIBUTING.md) are welcome under [Apache-2.0](LICENSE).
+
+## Search and citations
+
+In the library, select **知识检索**. Search by equipment code or phrase. Open a passage to inspect the source. Select **用 DSH 问答** to prepare a question for the configured DSH model. Review its data policy before sending it. The local hub indexes text, text-based PDFs and Office originals. Scans need a text note. No external indexing service is required.
+
+The read-only tools `teamspace_passages`, `teamspace_context` and `teamspace_graph` use the member's current library access. Source citations carry a version and a field, heading, page, paragraph, slide or worksheet row. See the [illustrated workflow](docs/knowledge.md).

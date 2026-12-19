@@ -81,6 +81,11 @@ try {
   await a.field('正文').fill('## 首轮试验\n\n当前换型时间为 14 分钟，目标为 8 分钟。')
   await a.button('保存文档').click()
   await a.page.getByRole('heading', { name: '夹具校准记录' }).waitFor()
+  await a.button('资料库').click()
+  await a.button('知识检索').click()
+  await a.field('检索问题或关键词').fill('换型时间')
+  await a.page.getByRole('button', { name: /夹具校准记录.*首轮试验/ }).click()
+  await a.page.getByRole('heading', { name: '夹具校准记录' }).waitFor()
   await a.field('添加评论').fill('@周工 请复测第二组。')
   await a.button('发送评论').click()
   await a.text('@周工 请复测第二组。').waitFor()
@@ -139,6 +144,10 @@ try {
   await a.field('优先级').selectOption('high')
   await a.button('创建关联任务').click()
   await a.text('来源方案').waitFor()
+  await a.button('知识图谱').click()
+  await dialog(a).getByText('夹具校准记录', { exact: true }).waitFor()
+  await shot(a, 'graph')
+  await dialog(a).getByRole('button', { name: '关闭' }).click()
   const issue = await a.api('get', { id: 'QC-1' })
   assert.ok(issue.details.ideaId)
   await a.button('返回').click()
@@ -231,7 +240,7 @@ try {
   await shot(b, 'approval')
   await b.button('允许一次').click()
   await b.text('已读取试验记录，可以继续跟进。').waitFor()
-  assert.equal(b.model.advertised.size, 11)
+  assert.equal(b.model.advertised.size, 14)
   assert.equal(b.model.results.length, 2)
   assert.ok(b.model.results.every((r) => !r.is_error))
   assert.match(JSON.stringify(b.model.results[0].content), /快换定位销/)
@@ -309,10 +318,15 @@ try {
   await b.text('内部阈值').click()
   await b.field('添加评论').waitFor()
   assert.equal(await b.button('编辑文档').count(), 0)
+  await b.button('资料库').click()
+  await b.button('知识检索').click()
+  await b.field('检索问题或关键词').fill('复测阈值')
+  await b.page.getByRole('button', { name: /内部阈值.*复测阈值/ }).waitFor()
   await a.button('管理资料库权限').click()
   await a.field('周工 的权限').selectOption('none')
   await a.button('保存权限').click()
-  await b.text('复测阈值 8 分钟').waitFor({ state: 'hidden', timeout: 16000 })
+  await b.page.getByRole('button', { name: /内部阈值.*复测阈值/ }).waitFor({ state: 'hidden', timeout: 16000 })
+  await b.button('资料库').click()
   assert.equal((await b.api('search', { query: '内部阈值' })).items.length, 0)
   console.log('PASS · board drag, list status, comment-only access and removal of open document after revocation')
   await a.field('当前资料库').selectOption({ label: '团队共享' })
@@ -338,6 +352,36 @@ try {
   const saved = await download
   assert.equal(saved.suggestedFilename(), fixture.name)
   assert.deepEqual(readFileSync(await saved.path()), fixture.buffer)
+  await b.button('资料库').click()
+  await b.button('知识检索').click()
+  await b.field('检索问题或关键词').fill('双定位销方案')
+  await b.page.getByRole('button', { name: /试验报告.*第 3 段/ }).waitFor({ timeout: 15000 })
+  await shot(b, 'retrieval')
+  const beforeAnswer = b.model.results.length
+  b.model.calls.push({
+    name: 'teamspace_context',
+    args: { query: '双定位销方案', libraryId: (await b.api('overview')).libraries[0].id },
+  })
+  await b.button('用 DSH 问答').click()
+  const ask = b.page.locator('[contenteditable=true]').first()
+  await until(
+    () => ask.innerText(),
+    (s) => s.includes('teamspace_context') && s.includes('双定位销方案'),
+    'grounded question draft',
+  )
+  await ask.press('Enter')
+  await until(
+    () => b.model.results.length,
+    (n) => n > beforeAnswer,
+    'retrieval to DSH model',
+  )
+  const evidence = JSON.stringify(b.model.results.at(-1).content)
+  for (const value of ['第 3 段', '试验报告', '首件全部合格', '[1]']) assert.ok(evidence.includes(value))
+  assert.ok(!evidence.includes('内部阈值'))
+  console.log('PASS · DSH retrieved a cited paragraph from another desktop’s Office file')
+  await b.open()
+  await b.button('资料库').click()
+  await b.text('试验报告').click()
   console.log('PASS · Office source import, DSH preview, notes and byte-identical download on a second client')
   await a.button('管理资料库权限').click()
   await dialog(a).getByText('移交资料库').click()

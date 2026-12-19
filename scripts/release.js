@@ -65,12 +65,32 @@ async function plugin() {
     metafile: true,
     legalComments: 'inline',
   })
+  const parser = await build({
+    entryPoints: ['src/extract.js'],
+    outfile: join(stage, 'src/extract.js'),
+    platform: 'node',
+    format: 'esm',
+    banner: {
+      js: "import {createRequire as requireFromURL} from 'node:module'; const require=requireFromURL(import.meta.url);",
+    },
+    bundle: true,
+    minify: true,
+    target: 'node22',
+    metafile: true,
+    legalComments: 'inline',
+    external: ['@napi-rs/canvas', 'pdfjs-dist'],
+  })
   const rootNames = new Set(
-    Object.keys(metafile.inputs).map((path) => {
-      const match = path.match(/^node_modules\/(?:.*\/node_modules\/)?(?:@[^/]+\/)?[^/]+/)
-      assert.ok(match && !path.slice(match[0].length).includes('/node_modules/'), 'Review new dependency ' + path)
-      return match[0]
-    }),
+    [...Object.keys(metafile.inputs), ...Object.keys(parser.metafile.inputs)]
+      .filter((p) => p !== 'src/extract.js')
+      .map((path) => {
+        const match = path.match(/^node_modules\/(?:.*\/node_modules\/)?(?:@[^/]+\/)?[^/]+/)
+        assert.ok(
+          match && !path.slice(match[0].length).includes('/node_modules/'),
+          'Review new dependency ' + path,
+        )
+        return match[0]
+      }),
   )
   const notices = []
   for (const root of [...rootNames].sort()) {
@@ -78,6 +98,18 @@ async function plugin() {
     const files = readdirSync(root)
       .filter((f) => /^(licen[cs]e|notice|copyright)/i.test(f))
       .sort()
+    if (name === 'saxes' && version === '6.0.0' && !files.length) {
+      // The v6.0.0 npm archive omits the repository's LICENSE.
+      notices.push(
+        'saxes 6.0.0 · https://github.com/lddubeau/saxes/blob/v6.0.0/LICENSE\n' +
+          read('scripts/saxes-LICENSE.txt'),
+      )
+      continue
+    }
+    if (name === 'unpdf')
+      notices.push(
+        'PDF.js · Mozilla and contributors · https://github.com/mozilla/pdf.js · Apache-2.0 (see LICENSE)',
+      )
     assert.ok(files.length, 'Review the license for ' + name)
     notices.push(
       name + ' ' + version + ' (' + license + ')\n' + files.map((f) => read(join(root, f)).trim()).join('\n'),
