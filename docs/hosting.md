@@ -28,7 +28,7 @@ macOS 示例
 ```sh
 DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
 "$DSH" --version
-"$DSH" plugin --profile desktop add --offline "$HOME/DSH-plugins/dsh-teamspace-0.1.0.tgz"
+"$DSH" plugin --profile desktop add --offline "$HOME/DSH-plugins/dsh-teamspace-0.2.0.tgz"
 "$DSH" plugin --profile desktop list
 ```
 
@@ -37,7 +37,7 @@ Windows PowerShell 示例
 ```powershell
 $Dsh = Join-Path $env:LOCALAPPDATA 'Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd'
 & $Dsh --version
-& $Dsh plugin --profile desktop add --offline "$HOME\DSH-plugins\dsh-teamspace-0.1.0.tgz"
+& $Dsh plugin --profile desktop add --offline "$HOME\DSH-plugins\dsh-teamspace-0.2.0.tgz"
 & $Dsh plugin --profile desktop list
 ```
 
@@ -45,7 +45,7 @@ $Dsh = Join-Path $env:LOCALAPPDATA 'Programs\DeepSeek Harness\resources\runtime\
 
 **更新和卸载**　升级前备份主机。退出 DSH，运行新版安装程序即可更新。若 DSH 提示现有其他插件无法在离线状态下解析，请先恢复该插件本地依赖，或在允许联网的环境使用同一 CLI 去掉 `--offline` 后再试。遇到版本不兼容应升级 DSH 或选择匹配的发行版。卸载前在「成员与连接」里解除这台电脑的配对。使用内置 CLI 运行 `dsh plugin --profile desktop remove dsh-teamspace`。卸载不会自动删除团队数据，卸载托管电脑上的插件会令服务离线。
 
-**DSH Web**　在有 CLI 和 pnpm 的电脑上运行 `dsh plugin --profile web add --offline /absolute/path/dsh-teamspace-0.1.0.tgz`，然后启动 `dsh web`。配对身份和本机会话都属于运行 Web 服务的电脑。多人共用一个浏览器后端会共用这份身份，请给每人独立的 DSH 环境。
+**DSH Web**　在有 CLI 和 pnpm 的电脑上运行 `dsh plugin --profile web add --offline /absolute/path/dsh-teamspace-0.2.0.tgz`，然后启动 `dsh web`。配对身份和本机会话都属于运行 Web 服务的电脑。多人共用一个浏览器后端会共用这份身份，请给每人独立的 DSH 环境。
 
 <a id="server"></a>
 ## NUC 或独立服务器
@@ -55,7 +55,7 @@ $Dsh = Join-Path $env:LOCALAPPDATA 'Programs\DeepSeek Harness\resources\runtime\
 在装有 Node.js 24.22.3 或兼容的 Node 24 电脑上，把 `.tgz` 和校验值复制到新的程序目录，核对文件后运行。替换示例中的主机地址。独立服务器无需访问 npm 即可运行。
 
 ```sh
-tar xzf dsh-teamspace-0.1.0.tgz
+tar xzf dsh-teamspace-0.2.0.tgz
 node package/bin/teamspace.js serve --host 192.168.1.20 --team "研发协作组" --data "$HOME/teamspace-data"
 ```
 
@@ -119,3 +119,9 @@ docker compose cp teamspace:/data/backup-01 ./teamspace-backup-01
 | 提示证书不符 | 停止连接并核实目标主机、系统时间和备份中的 `tls.json`。不要关闭证书验证。 |
 | 无法继续本机会话 | 在绑定时使用的电脑和 DSH 环境上打开。若会话已归档、删除或被更换，需要重新关联可用会话。 |
 | 原件无法预览 | 确认来源可信后下载原件。使用带文档组件的 DSH，注意文件大小、页数和字体差异。 |
+
+## 升级到 0.2.0
+
+先停止主机，完整备份数据目录及服务配置，保留旧程序。用新版启动同一个目录，首次启动会按当前版本补建正文索引，原件在后台逐个解析。原有设备和证书继续有效。确认原成员能打开资料库后，完全退出各端 DSH 并用新版 ZIP 重新安装插件。旧主机不提供知识检索接口，主机应先升级。
+
+回退时停止新版，保留升级后的数据副本，切回旧程序。新增索引表不改变原表结构。若需要恢复备份，先核对升级后的新增记录，避免覆盖团队修改。切勿只复制运行中的 SQLite 主文件。

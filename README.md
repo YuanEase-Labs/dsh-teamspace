@@ -19,21 +19,21 @@
 | 在自己的几台电脑之间共用资料 | 选「配对我的其他设备」。资料权限跟随成员，聊天仍在原设备上。 |
 | 从一条催办回到原聊天 | 从说明书第 08 步开始。关联本机会话后，同事点「催进度」并发送。你从收件箱打开任务，点「继续本机会话」。 |
 
-**四台电脑联调**　Windows、MacBook Pro、iMac 和 Mac mini 分别运行 DSH Web，连接同一台 Linux NUC。已验证共享编辑、撤权、@ 提醒以及原设备会话跳转。[查看操作和结果](docs/guide.md#我们如何验证)。macOS 桌面应用需单独允许访问本地网络。
+**四台桌面端联调**　MacBook Pro、iMac、Mac mini 和 Windows 上的 DSH 桌面版使用四个独立成员，连到同一台 Linux NUC。已核对授权、撤权、Windows 催办、iMac 回复和重启后返回原会话。[桌面验收与知识库用法](docs/knowledge.md)。聊天的工具调用测试使用本地固定回复。
 
 ## 安装到 DSH
 
-使用 DeepSeek Harness Desktop **0.3.0-rc.4** 测试。界面为简体中文。资料库、创新工坊、项目管理和 11 个 Agent 工具随同一个插件安装。每台电脑选一种方式即可。
+使用 DeepSeek Harness Desktop **0.3.0-rc.4** 测试。界面为简体中文。资料库、创新工坊、项目管理和 14 个 Agent 工具随同一个插件安装。每台电脑选一种方式即可。
 
 ### 直接在 DSH 里安装
 
 打开 **插件 → 添加插件**，把下方地址粘到「包名或地址」，核对来源，点 **安装 → 立即启用**。点侧栏 **团队空间** 即可开始。
 
 ```text
-git+https://github.com/YuanEase-Labs/dsh-teamspace.git#a985ce2df563027e0424fc5fdea381571399dbe9
+git+https://github.com/YuanEase-Labs/dsh-teamspace.git#v0.2.0
 ```
 
-此地址固定到 v0.1.0 的插件源码，安装时需能访问 GitHub 和包注册表。团队内网无法联网时，请用下方的离线包。
+此地址固定到 v0.2.0 的插件源码，安装时需能访问 GitHub 和包注册表。团队内网无法联网时，请用下方的离线包。
 
 <details>
 <summary>在「发现」页订阅 YuanEase Labs 的插件索引</summary>
@@ -57,6 +57,16 @@ git+https://github.com/YuanEase-Labs/dsh-teamspace.git#a985ce2df563027e0424fc5fd
 3. 重新打开 DSH，点侧栏 **团队空间**。
 
 安装程序会校验包的 SHA-256，并通过 DSH 自带的插件管理命令离线安装。脚本未单独签名。若系统限制运行脚本，请直接用 [DSH 内置命令安装](docs/hosting.md#cli)，无需降低系统安全设置。
+
+macOS 初次连接时请允许 DeepSeek Harness 访问本地网络。若 DSH 提示无法连接而其他设备在线，检查「系统设置 → 隐私与安全性 → 本地网络」中的 DeepSeek Harness，再在团队空间点「重试」。
+
+## 用资料库回答团队问题
+
+1. 打开「资料库 → 知识检索」，输入设备编号或问题，例如「QM-17 换型时间」。默认只查当前资料库。选中「搜索所有可访问的资料库」可以扩大范围。
+2. 点开结果，核对版本和段落、页码或工作表行号。「用 DSH 问答」会准备一条提问，发送前可修改。请在发送前核对 DSH 使用的模型和数据策略。
+3. 打开文档、方案或任务的「知识图谱」查看引用、转化、项目和依赖。用 `[[双定位销]]` 标记共同主题。点关联内容可回看引用版本。
+
+索引和图谱保存在内网主机。检索采用 SQLite FTS5、中文分词和 BM25 排序，无需外部向量服务。DSH 使用检索到的原文和出处组织回答。纯图片扫描件不做 OCR，可在协作笔记补录文字。[查看适用范围和实测截图](docs/knowledge.md)。
 
 ## 只在一台电脑上创建空间
 
@@ -105,6 +115,7 @@ git+https://github.com/YuanEase-Labs/dsh-teamspace.git#a985ce2df563027e0424fc5fd
 | 用途 | 原生工具 |
 | --- | --- |
 | 查阅 | `teamspace_overview`、`teamspace_search`、`teamspace_read`、`teamspace_inbox` |
+| 段落、问答依据与图谱 | `teamspace_passages`、`teamspace_context`、`teamspace_graph` |
 | 文档与试验 | `teamspace_document`、`teamspace_idea`、`teamspace_convert` |
 | 项目与沟通 | `teamspace_project`、`teamspace_issue`、`teamspace_comment`、`teamspace_bind` |
 

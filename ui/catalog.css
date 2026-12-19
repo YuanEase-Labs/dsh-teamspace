@@ -315,3 +315,61 @@
     width: 100%;
   }
 }
+
+.ye-list button.ye-result {
+  border-bottom: 1px solid var(--ye-line);
+  padding: 14px 10px;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.ye-result:hover,
+.ye-graph button.ye-node:hover {
+  background: var(--ye-hover);
+}
+.ye-excerpt {
+  margin-top: 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  white-space: pre-line;
+  overflow: hidden;
+}
+.ye-graph {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.ye-edge {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px;
+}
+.ye-relation {
+  color: var(--ye-muted);
+}
+.ye-graph .ye-node {
+  display: grid;
+  background: var(--ye-card);
+  font: inherit;
+  border: 1px solid var(--ye-line);
+  border-radius: var(--ye-r);
+  padding: 8px 12px;
+  text-align: left;
+  color: var(--ye-text);
+  overflow-wrap: anywhere;
+}
+.ye-graph button.ye-node {
+  cursor: pointer;
+}
+.ye-graph .ye-focus {
+  border-color: var(--ye-blue);
+}
+.ye-space .ye-query {
+  width: 100%;
+  max-width: 640px;
+}
+.ye-excerpt mark {
+  color: var(--ye-blue);
+  background: color-mix(in srgb, var(--ye-blue) 10%, transparent);
+}

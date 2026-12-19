@@ -72,6 +72,18 @@
       },
       "versions": [
         {
+          "version": "0.2.0",
+          "publishTimestamp": 1797683722,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/YuanEase-Labs/dsh-teamspace",
+            "commit": "15c20e6766ef6d4c1b66f8418d614153dc49fe01"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.4 <0.4.0"
+          }
+        },
+        {
           "version": "0.1.0",
           "publishTimestamp": 1797585443,
           "source": {

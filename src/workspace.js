@@ -1,5 +1,6 @@
 import { check, choice, now, present, requireAccess, textBody, uid, word } from './common.js'
 
+import { Knowledge } from './knowledge.js'
 import { sourceFile, readSource } from './files.js'
 import { projectAction } from './projects.js'
 
@@ -81,6 +82,7 @@ export class Workspace {
         createdAt INTEGER NOT NULL, readAt INTEGER);
       CREATE INDEX IF NOT EXISTS by_user ON notifications(memberId,createdAt);
     `)
+    this.knowledge = new Knowledge(this)
   }
   library(me, id, minimum = 'view') {
     const lib = present(this.db.one('SELECT * FROM libraries WHERE id=?', word(id, '资料库编号')))
@@ -143,6 +145,7 @@ export class Workspace {
         'INSERT INTO revisions SELECT id,version,title,body,details,updatedBy,updatedAt FROM items WHERE id=?',
         id,
       )
+      this.db.run('UPDATE kb_docs SET version=(SELECT version FROM items WHERE id=?) WHERE id=?', id, id)
       this.db.run("DELETE FROM notifications WHERE itemId=? AND kind='assignment'", id)
     }
   }
@@ -238,7 +241,9 @@ export class Workspace {
       )
     }
     this.db.run('INSERT INTO revisions VALUES(?,?,?,?,?,?,?)', id, version, label, content, json, me.id, time)
-    return this.item(me, id)
+    const saved = this.item(me, id)
+    this.knowledge.index(saved)
+    return saved
   }
   saveDoc(me, input) {
     const old = input.id ? this.item(me, input.id, 'edit', 'doc') : null
@@ -295,7 +300,10 @@ export class Workspace {
             item.id,
           )
         : undefined
-    return { ...item, access: role(lib, me.id), history, comments, bindings }
+    const extraction = item.details.file
+      ? this.db.one('SELECT extraction FROM kb_docs WHERE id=?', item.id)?.extraction
+      : undefined
+    return { ...item, access: role(lib, me.id), history, comments, bindings, extraction }
   }
   link(me, input) {
     const issue = this.item(me, input.id, 'comment', 'issue')
@@ -422,6 +430,11 @@ export class Workspace {
         return this.restore(me, input)
       case 'get':
         return this.get(me, input)
+      case 'knowledge.search':
+      case 'knowledge.context':
+        return this.knowledge.search(me, input)
+      case 'knowledge.graph':
+        return this.knowledge.graph(me, input)
       case 'search':
         return this.list(me, input)
       case 'comment':

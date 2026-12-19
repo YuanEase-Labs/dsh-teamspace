@@ -6,6 +6,7 @@ import {
   Input,
   Search,
   Upload,
+  Database,
   Plus,
   Archive,
   Folder,
@@ -445,6 +446,11 @@ export function Catalog(props) {
       <div className="ye-between ye-wrap">
         <div className="ye-row ye-wrap ye-filters">
           <SearchBox {...props} />
+          {docs && !archived && (
+            <Small icon={Database} onClick={() => props.navigate('knowledge')}>
+              知识检索
+            </Small>
+          )}
           {!docs && (
             <Pick label="阶段筛选" value={phase} onChange={setPhase} items={{ '': '全部阶段', ...phases }} />
           )}
