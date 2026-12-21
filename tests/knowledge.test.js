@@ -213,9 +213,10 @@ test('A full disk rolls back a 0.2.0 upgrade, preserving the original index and 
   const { Store } = await import('../src/store.js')
   const { fixture } = await import('./helpers.js')
   const { join } = await import('node:path')
-  const file = join(fixture(t).dir, 'team.sqlite')
+  const { dir, defer } = fixture(t)
+  const file = join(dir, 'team.sqlite')
   let store = new Store(file, '工艺标准')
-  t.after(() => store.close())
+  defer(() => store.close())
   const { token } = store.dispatch(null, { op: 'join', ticket: store.bootstrap().ticket, name: '资料员' })
   const call = (op, args = {}) => store.dispatch(token, { op, ...args })
   const libraryId = call('overview').libraries[0].id
