@@ -3,7 +3,7 @@ import { readOverview } from '../ui/overview.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { team, denied } from './helpers.js'
-import { readInvite, send } from '../src/network.js'
+import { PairedAgent, readInvite, send } from '../src/network.js'
 import { setTimeout as delay } from 'node:timers/promises'
 
 test('50 co-located members join with distinct valid invitations and invalid requests still hit the quota', async (t) => {
@@ -109,6 +109,57 @@ test('Archiving an earlier row during initial pagination cannot permanently skip
   assert.deepEqual(new Set(synced.items.map((i) => i.id)), actual)
   assert.ok(!view.items.some((i) => i.id === target.id))
 })
+test('A single paired device reuses verified TLS across sequential reads and writes only for its current host', async (t) => {
+  const { Device } = await import('../src/device.js')
+  const { channel } = await import('node:diagnostics_channel')
+  const { host, client, dir, defer } = await team(t)
+  const user = await new Device(dir + '/transport').open()
+  defer(() => user.close())
+  await user.request({ op: 'join', name: '何工', ...(await host('invite')) })
+  const sockets = []
+  const requests = channel('http.client.request.start')
+  const record = ({ request }) => sockets.push(request.socket)
+  requests.subscribe(record)
+  try {
+    const { libraries } = await user.request({ op: 'overview' })
+    const item = await user.request({ op: 'doc.save', title: '首检', libraryId: libraries[0].id })
+    assert.equal((await user.request({ op: 'get', id: item.id })).title, '首检')
+    assert.equal((await user.request({ op: 'ping' })).teamId, user.config.teamId)
+    assert.equal(sockets.length, 4)
+    assert.ok(sockets[0]?.encrypted)
+    assert.equal(new Set(sockets).size, 1)
+    const target = { ...user.config.server, token: user.config.token }
+    const original = user.agent
+    for (const patch of [
+      { pin: '0'.repeat(64) },
+      { ca: target.ca + '\n' },
+      { port: target.port === 65535 ? 65534 : target.port + 1 },
+      { host: '10.0.0.1' },
+    ]) {
+      await assert.rejects(send({ ...target, ...patch }, { op: 'ping' }, undefined, original), {
+        code: 'identity',
+      })
+    }
+    assert.equal(sockets.length, 4)
+    const wrong = { ...target, pin: '0'.repeat(64) }
+    const wrongAgent = new PairedAgent(wrong)
+    defer(() => wrongAgent.destroy())
+    await denied(send(wrong, { op: 'ping' }, undefined, wrongAgent), 502)
+    const other = await client('second-team')
+    await other('create', { team: '新项目', name: '施工', host: '127.0.0.1', port: 0 })
+    await denied(user.request({ op: 'relocate', host: '127.0.0.1', port: (await other('status')).port }), 502)
+    assert.equal((await user.request({ op: 'get', id: item.id })).title, '首检')
+    assert.equal(sockets.at(-1), sockets[0])
+    await user.request({ op: 'leave' })
+    await assert.rejects(send(target, { op: 'ping' }, undefined, original), { code: 'identity' })
+    await user.request({ op: 'join', name: '何工', ...(await other('invite')) })
+    assert.equal((await user.request({ op: 'overview' })).team, '新项目')
+    assert.notEqual(sockets.at(-1), sockets[0])
+  } finally {
+    requests.unsubscribe(record)
+  }
+})
+
 test('The first read on an idle connection survives a fast host restart', async (t) => {
   const { host, client, join } = await team(t)
   const user = await join('柯工')

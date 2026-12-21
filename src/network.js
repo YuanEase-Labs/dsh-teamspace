@@ -1,6 +1,6 @@
 import { gzip, gunzip } from 'node:zlib'
 import { promisify } from 'node:util'
-import { createServer, request } from 'node:https'
+import { Agent, createServer, request } from 'node:https'
 import { X509Certificate } from 'node:crypto'
 import { checkServerIdentity } from 'node:tls'
 import { join } from 'node:path'
@@ -246,6 +246,38 @@ const safeReads = new Set([
   'file.info',
 ])
 
+function verifyPeer(pin) {
+  return (name, peer) => {
+    if (!peer.raw || digest(peer.raw) !== pin) return new Failure(502, 'identity', '主机证书与邀请不匹配')
+    return checkServerIdentity(name, peer)
+  }
+}
+
+// Node isolates requests with per-request identity callbacks. Bind verification
+// to one immutable endpoint for the lifetime of this device's connection pool.
+export class PairedAgent extends Agent {
+  #server
+  constructor({ host, port, ca, pin }) {
+    super({
+      keepAlive: true,
+      maxSockets: 6,
+      maxFreeSockets: 2,
+      maxCachedSessions: 0,
+      timeout: 13000,
+      checkServerIdentity: verifyPeer(pin),
+    })
+    this.#server = { host, port, ca, pin }
+  }
+  matches({ host, port, ca, pin }) {
+    const s = this.#server
+    return !!s && s.host === host && s.port === port && s.ca === ca && s.pin === pin
+  }
+  destroy() {
+    this.#server = null
+    super.destroy()
+  }
+}
+
 export async function send(target, data, signal, agent = false) {
   signal?.throwIfAborted()
   const { host, port, ca, pin, token } = target
@@ -253,6 +285,12 @@ export async function send(target, data, signal, agent = false) {
   const bytes = Buffer.from(JSON.stringify(data))
   check(bytes.length <= maxRequest, '数据过大，请分批处理', 413)
   check(ca && pin && /^[0-9a-f]{64}$/.test(pin), '缺少主机验证信息', 502, 'identity')
+  check(
+    agent === false || (agent instanceof PairedAgent && agent.matches(target)),
+    '主机连接已更改，请重新连接',
+    502,
+    'identity',
+  )
   const headers = { 'Content-Type': 'application/json', 'Content-Length': bytes.length }
   // A pooled socket could have been closed by the host during a restart.
   // Wait for the server before handing a mutation body to the socket. Only
@@ -275,10 +313,7 @@ export async function send(target, data, signal, agent = false) {
           ca,
           rejectUnauthorized: true,
           minVersion: 'TLSv1.3',
-          checkServerIdentity(name, peer) {
-            if (!peer.raw || digest(peer.raw) !== pin) return new Failure(502, 'identity', '主机证书与邀请不匹配')
-            return checkServerIdentity(name, peer)
-          },
+          ...(agent ? {} : { checkServerIdentity: verifyPeer(pin) }),
           signal: AbortSignal.any([AbortSignal.timeout(12000), ...(signal ? [signal] : [])]),
           headers,
         },
@@ -300,6 +335,7 @@ export async function send(target, data, signal, agent = false) {
       req.on('error', (error) => {
         if (
           agent &&
+          agent.matches(target) &&
           req.reusedSocket &&
           ['ECONNRESET', 'EPIPE'].includes(error.code) &&
           (readOnly || !submitted) &&
