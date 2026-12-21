@@ -1,3 +1,4 @@
+import { Changes } from './changes.js'
 import { Workspace } from './workspace.js'
 import { DatabaseSync } from 'node:sqlite'
 import { chmodSync } from 'node:fs'
@@ -27,21 +28,42 @@ export function database(file) {
 export class Store {
   constructor(file, teamName) {
     this.db = database(file)
+    this.changes = new Changes()
+    this.statements = new Map()
     const existing = this.one('SELECT * FROM team')
     if (!existing) this.run('INSERT INTO team VALUES (?,?)', uid(), word(teamName, '空间名', 60))
     this.team = this.one('SELECT * FROM team')
     this.workspace = new Workspace(this)
   }
+  // total_changes covers this connection, data_version covers commits by
+  // other connections. Read the pair inside the same transaction as the query.
+  readVersion() {
+    const { writes, external } = this.one(
+      'SELECT total_changes() writes, data_version external FROM pragma_data_version',
+    )
+    return writes + '/' + external
+  }
+  statement(sql) {
+    let stmt = this.statements.get(sql)
+    if (!stmt) {
+      if (this.statements.size >= 128) this.statements.delete(this.statements.keys().next().value)
+      stmt = this.db.prepare(sql)
+      this.statements.set(sql, stmt)
+    }
+    return stmt
+  }
   one(sql, ...args) {
-    return this.db.prepare(sql).get(...args)
+    return this.statement(sql).get(...args)
   }
   all(sql, ...args) {
-    return this.db.prepare(sql).all(...args)
+    return this.statement(sql).all(...args)
   }
   run(sql, ...args) {
-    return this.db.prepare(sql).run(...args)
+    return this.statement(sql).run(...args)
   }
   close() {
+    this.changes.clear()
+    this.statements.clear()
     this.db.close()
   }
   tx(fn) {
@@ -51,7 +73,8 @@ export class Store {
       this.db.exec('COMMIT')
       return out
     } catch (e) {
-      this.db.exec('ROLLBACK')
+      // SQLITE_FULL can already have rolled back the transaction.
+      if (this.db.isTransaction) this.db.exec('ROLLBACK')
       throw e
     }
   }
@@ -127,13 +150,15 @@ export class Store {
   members() {
     return this.all('SELECT id,name,role FROM members WHERE revoked IS NULL ORDER BY joined,rowid')
   }
-  overview(me) {
+  overview(me, since) {
+    const data = this.workspace.overview(me, this.changes.since(me, since))
     return {
       team: this.team.name,
       teamId: this.team.id,
       me,
       members: this.members(),
-      ...this.workspace.overview(me),
+      ...data,
+      cursor: this.changes.view(me, data.libraries),
       devices: this.all(
         'SELECT id,memberId,label,joined FROM devices WHERE revoked IS NULL AND (memberId=? OR ?=1)',
         me.id,
@@ -160,16 +185,20 @@ export class Store {
   }
   dispatch(token, input) {
     check(input && typeof input === 'object' && !Array.isArray(input), '请求格式不正确')
-    return this.tx(() => {
+    let me, inviteIssuer
+    const result = this.tx(() => {
       if (input.op === 'join') return this.pair(input)
-      const me = this.authenticate(token)
+      me = this.authenticate(token)
       switch (input.op) {
         case 'overview':
-          return this.overview(me)
+          return this.overview(me, input.since)
         case 'ping':
           return { teamId: this.team.id, memberId: me.id }
         case 'unread':
-          return { unread: this.workspace.inbox(me).unread }
+          return {
+            unread: this.workspace.unread(me),
+            cursor: this.changes.view(me, this.workspace.visibleLibraries(me)),
+          }
         case 'leave': {
           check(me.deviceId !== this.hostDeviceId, '托管设备必须保持连接', 409)
           if (!this.otherDevice(me.id, me.deviceId)) {
@@ -192,6 +221,7 @@ export class Store {
         case 'cancelInvite': {
           const inv = present(this.one('SELECT issuer FROM invites WHERE id=?', word(input.id, '邀请编号')))
           requireAccess(inv.issuer === me.id || me.role === 'owner')
+          inviteIssuer = inv.issuer
           this.run('DELETE FROM invites WHERE id=?', input.id)
           return { ok: true }
         }
@@ -216,5 +246,46 @@ export class Store {
           return this.workspace.action(me, input)
       }
     })
+    // Wake paired devices only after a successful commit. Revoked callers are
+    // authenticated again by the transport before completing a suspended request.
+    switch (input.op) {
+      case 'join':
+      case 'leave':
+      case 'revoke':
+      case 'revokeDevice':
+        this.changes.clear()
+        break
+      case 'invite':
+      case 'cancelInvite':
+        this.changes.member(inviteIssuer ?? me.id, true)
+        break
+      case 'read':
+        this.changes.member(me.id)
+        break
+      case 'library.create':
+      case 'library.share':
+      case 'library.transfer':
+        this.changes.library(result)
+        break
+      case 'session.bind':
+      case 'session.unbind':
+      case 'comment': {
+        const id = result.itemId ?? result.id
+        this.changes.item(this.one('SELECT libraryId FROM items WHERE id=?', id).libraryId, id)
+        break
+      }
+      case 'idea.convert':
+        this.changes.item(result.libraryId, result.id, input.id)
+        break
+      case 'doc.save':
+      case 'doc.restore':
+      case 'archive':
+      case 'idea.save':
+      case 'project.save':
+      case 'issue.save':
+        this.changes.item(result.libraryId, result.id)
+        break
+    }
+    return result
   }
 }

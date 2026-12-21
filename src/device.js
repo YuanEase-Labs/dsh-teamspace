@@ -1,3 +1,4 @@
+import { Agent } from 'node:https'
 import { join } from 'node:path'
 import {
   addresses,
@@ -18,6 +19,15 @@ export class Device {
     this.file = join(dir, 'device.json')
     this.hubDir = join(dir, 'host')
     this.config = readSettings(this.file)
+    // No pool or TLS session is shared across devices or a change of pinned host.
+    this.agent = new Agent({
+      keepAlive: true,
+      maxSockets: 6,
+      maxFreeSockets: 2,
+      maxCachedSessions: 0,
+      timeout: 13000,
+    })
+    this.polls = new Map()
     this.busy = false
     this.hub = null
   }
@@ -33,6 +43,7 @@ export class Device {
   }
   save(config) {
     saveSettings(this.file, config)
+    if (config?.server !== this.config?.server) this.disconnect()
     this.config = config
   }
   status() {
@@ -114,6 +125,43 @@ export class Device {
       await next?.close()
     }
   }
+  disconnect() {
+    for (const pending of this.polls.values()) pending.controller.abort()
+    this.polls.clear()
+    this.agent.destroy()
+  }
+  // Multiple DSH views (sidebar, workspace and pop-outs) share one outstanding
+  // request per local device and cursor. Closing one view cannot cancel another.
+  async watch(target, cursor, signal) {
+    signal?.throwIfAborted()
+    if (typeof cursor !== 'string' || cursor.length !== 36)
+      return send(target, { op: 'changes' }, signal, this.agent)
+    let pending = this.polls.get(cursor)
+    if (!pending) {
+      const controller = new AbortController()
+      const response = send(target, { op: 'changes', cursor }, controller.signal, this.agent)
+      pending = { controller, response, count: 0 }
+      this.polls.set(cursor, pending)
+    }
+    pending.count++
+    let cancel
+    try {
+      if (!signal) return await pending.response
+      return await Promise.race([
+        pending.response,
+        new Promise((_, reject) => {
+          cancel = () => reject(signal.reason)
+          signal.addEventListener('abort', cancel, { once: true })
+        }),
+      ])
+    } finally {
+      if (cancel) signal.removeEventListener('abort', cancel)
+      if (--pending.count === 0) {
+        if (this.polls.get(cursor) === pending) this.polls.delete(cursor)
+        pending.controller.abort()
+      }
+    }
+  }
   async request(input, signal) {
     check(
       input && typeof input === 'object' && !Array.isArray(input) && typeof input.op === 'string',
@@ -126,6 +174,7 @@ export class Device {
     if (input.op === 'relocate' || input.op === 'leave') return this.changeConnection(input, signal)
     if (this.startError) throw this.startError
     const target = { ...local.server, token: local.token }
+    if (input.op === 'changes') return this.watch(target, input.cursor, signal)
     // The DSH session ID only crosses the local owner route. A host sees opaque per-device links.
     if (input.op === 'session.bind' || input.op === 'session.unbind') {
       const bind = input.op === 'session.bind'
@@ -133,7 +182,12 @@ export class Device {
       check(!this.busy, '请稍后再试', 409)
       this.busy = true
       try {
-        const { id, linkId } = await send(target, { op: input.op, id: word(input.id, '任务编号') }, signal)
+        const { id, linkId } = await send(
+          target,
+          { op: input.op, id: word(input.id, '任务编号') },
+          signal,
+          this.agent,
+        )
         check(typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id), '无效的任务编号')
         const sessions = { ...local.sessions }
         if (bind) sessions[id] = { linkId, sessionId }
@@ -145,7 +199,7 @@ export class Device {
       }
     }
     const { sessionId: unused, ...payload } = input
-    const result = await send(target, payload, signal)
+    const result = await send(target, payload, signal, this.agent)
     if (input.op === 'get' && result.kind === 'issue') {
       const entry = local.sessions?.[result.id]
       result.bindings = result.bindings.map(({ memberId, localLink }) => {
@@ -161,6 +215,7 @@ export class Device {
     return result
   }
   async close() {
+    this.disconnect()
     if (this.hub) {
       await this.hub.close()
       this.hub = null

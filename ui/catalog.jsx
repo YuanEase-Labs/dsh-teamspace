@@ -1,5 +1,6 @@
+import { useLiveQuery } from './useLiveQuery.jsx'
 import { importDocument } from './original.jsx'
-import { useEffect, useState, useRef } from 'react'
+import { useState, useRef } from 'react'
 import {
   Button,
   Small,
@@ -393,41 +394,15 @@ export function Catalog(props) {
   const [archived, setArchived] = useState(false)
   const [phase, setPhase] = useState('')
   const [sort, setSort] = useState('recent')
-  const [data, setData] = useState()
-  const [error, setError] = useState()
   const query = search.trim()
   const projectId = page === 'issue' ? selected?.id : undefined
   const remote = Boolean(query || archived || team.more)
-  useEffect(() => {
-    if (!remote) {
-      setData()
-      setError()
-      return
-    }
-    const controller = new AbortController()
-    const timer = setTimeout(async () => {
-      try {
-        const result = await call(
-          'search',
-          { kind: page, libraryId: lib.id, query, archived, projectId, limit: 1000 },
-          controller.signal,
-        )
-        if (!controller.signal.aborted) {
-          setData(result)
-          setError()
-        }
-      } catch (e) {
-        if (!controller.signal.aborted) {
-          setError(e)
-          setData()
-        }
-      }
-    }, 200)
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [team, query, archived, page, lib.id, projectId, remote])
+  const { value: data, error } = useLiveQuery(
+    'search',
+    remote ? { kind: page, libraryId: lib.id, query, archived, projectId, limit: 1000 } : null,
+    team,
+    200,
+  )
   const rows = (remote ? data?.items || [] : available).filter(
     (i) => i.kind === page && (!projectId || i.projectId === projectId) && (!phase || phase === i.status),
   )

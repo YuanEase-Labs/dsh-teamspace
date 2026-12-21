@@ -398,11 +398,17 @@ try {
     await route.fulfill({ status: 503, json: { error: '主机暂时离线', code: 'unreachable' } }).catch(() => {})
   }
   await b.page.route('**/api/teamspace', slow)
+  // A quiet feed has no periodic overview. A real change must trigger the
+  // interrupted read and must still be present when the user retries it.
+  const offlineMention = '@周工 请在恢复连接后复核这份报告。'
+  await a.api('comment', { id: 'QC-1', body: offlineMention })
   await b.button('连接设置').waitFor({ timeout: 19000 })
   await b.page.unroute('**/api/teamspace', slow)
   await b.button('重试').click()
   await b.button('连接设置').waitFor({ state: 'hidden' })
-  console.log('PASS · slow main host reports an outage and retry recovers the team')
+  await b.button('收件箱').click()
+  await b.text(offlineMention).waitFor()
+  console.log('PASS · slow main host reports an outage and retry recovers the missed mention')
   assert.deepEqual([...a.errors, ...b.errors], [])
 } catch (e) {
   for (const [i, c] of clients.entries()) {

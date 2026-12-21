@@ -1,5 +1,6 @@
+import { useLiveQuery } from './useLiveQuery.jsx'
 import { Graph } from './knowledge.jsx'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Original } from './original.jsx'
 import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
@@ -454,35 +455,16 @@ function Revisions({ item, team, close, jump }) {
 
 export function Detail(props) {
   const { ctx, team, refresh, jump, back, create, target, setDialog } = props
-  const [item, setItem] = useState()
-  const [message, setMessage] = useState()
+  const {
+    value: item,
+    error: message,
+    reload: update,
+  } = useLiveQuery('get', { id: target.id, version: target.version }, team)
   const [graph, setGraph] = useState(false)
   const [history, setHistory] = useState(false)
   const [confirmation, setConfirmation] = useState()
   const [draft, setDraft] = useState('')
   const focus = useRef()
-  const serial = useRef(0)
-  const update = async () => {
-    const request = ++serial.current
-    try {
-      const data = await call('get', { id: target.id, version: target.version })
-      if (request === serial.current) {
-        setItem(data)
-        setMessage()
-      }
-    } catch (e) {
-      if (request === serial.current) {
-        setMessage(e)
-        if ([401, 403, 404].includes(e.status)) setItem()
-      }
-    }
-  }
-  useEffect(() => {
-    update()
-    return () => {
-      serial.current++
-    }
-  }, [target, team])
   const nudge = (id) => {
     setDraft(
       (prev) =>

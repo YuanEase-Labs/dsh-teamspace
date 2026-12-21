@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useLiveQuery } from './useLiveQuery.jsx'
+import { useState } from 'react'
 import {
   Back,
   Button,
@@ -12,40 +13,10 @@ import {
   Search,
   Small,
   Tag,
-  call,
   kinds,
+  member,
+  when,
 } from './common.jsx'
-
-// Reload when the team's normal refresh completes. Never keep a stale result across an ACL change.
-function useLookup(op, input, team) {
-  const scope = JSON.stringify(team.libraries.map((l) => [l.id, l.version, l.access]))
-  const request = input ? JSON.stringify(input) : ''
-  const key = scope + request
-  const [state, set] = useState()
-  useEffect(() => {
-    if (!request) {
-      set()
-      return
-    }
-    const controller = new AbortController()
-    const timer = setTimeout(
-      async () => {
-        try {
-          const value = await call(op, JSON.parse(request), controller.signal)
-          if (!controller.signal.aborted) set({ key, value })
-        } catch (error) {
-          if (!controller.signal.aborted) set({ key, error })
-        }
-      },
-      op === 'knowledge.search' ? 200 : 0,
-    )
-    return () => {
-      controller.abort()
-      clearTimeout(timer)
-    }
-  }, [key, request, op, team])
-  return state?.key === key ? state : {}
-}
 
 function excerpt(text, query) {
   const clean = text.replace(/^#{1,6}[ \t]+/gm, '').trim()
@@ -66,7 +37,7 @@ export function KnowledgeView({ ctx, lib, team, search, setSearch, navigate, jum
   const query = search.trim()
   const [all, setAll] = useState(false)
   const libraryId = all ? undefined : lib.id
-  const { value, error } = useLookup('knowledge.search', query && { query, libraryId }, team)
+  const { value, error } = useLiveQuery('knowledge.search', query && { query, libraryId }, team, 200)
   const ask = () =>
     ctx.uiWorkspace.startSession(undefined, {
       prompt:
@@ -141,18 +112,40 @@ export function KnowledgeView({ ctx, lib, team, search, setSearch, navigate, jum
 }
 
 export function Graph({ team, item, close, jump }) {
-  const { value, error } = useLookup('knowledge.graph', { id: item.id }, team)
+  const { value, error } = useLiveQuery('knowledge.graph', { id: item.id }, team)
   const nodes = new Map(value?.nodes.map((n) => [n.id, n]))
+  const titles = new Map()
+  for (const n of nodes.values()) {
+    if (n.kind === 'entity') continue
+    if (!titles.has(n.label)) titles.set(n.label, [])
+    titles.get(n.label).push(n.id)
+  }
   function node(id, version) {
     const n = nodes.get(id)
     if (!n) return null
     if (n.kind === 'entity') return <Tag>{n.label}</Tag>
+    const library = team.libraries.find((l) => l.id === n.libraryId)
+    if (!library) return null
+    const namesakes = titles.get(n.label)
+    const row = namesakes.length > 1 && team.items.find((i) => i.id === id && i.libraryId === n.libraryId)
     const content = (
       <>
         <span className="ye-note">
           {kinds[n.kind]} · v{version ?? n.version}
         </span>
         <strong>{n.label}</strong>
+        {namesakes.length > 1 && (
+          <span className="ye-note">
+            {[
+              library.title,
+              row && (row.identifier || member(team, row.createdBy)),
+              row && when(row.createdAt),
+              '同名 ' + (namesakes.indexOf(id) + 1) + '/' + namesakes.length,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        )}
       </>
     )
     if (id === item.id) return <span className="ye-node ye-focus">{content}</span>

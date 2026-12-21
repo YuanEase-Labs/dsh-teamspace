@@ -106,8 +106,7 @@ function issue(ws, me, input, old, ideaId = null) {
   if (assignee) {
     const member = ws.db.member(assignee)
     check(member, '请选择有效的负责人')
-    const access = ws.libraries(member).find((l) => l.id === libraryId)?.access
-    requireAccess(access === 'edit' || access === 'owner')
+    requireAccess(ws.canEdit(member.id, libraryId))
   }
   const status = choice(input.status ?? before.status ?? 'todo', states)
   const priority = choice(input.priority ?? before.priority ?? 'medium', priorities)

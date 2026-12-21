@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import {
   Button,
   Input,
+  Search,
   Small,
   Dialog,
   Confirm,
@@ -42,10 +43,17 @@ export function LibraryDialog({ team, initial, close, refresh, navigate }) {
   const [title, setTitle] = useState(initial?.title || '')
   const [teamRole, setRole] = useState(initial?.teamRole || 'none')
   const [grants, setGrants] = useState(initial?.grants || {})
+  const [memberSearch, setMemberSearch] = useState('')
   const [recipient, setRecipient] = useState('')
   const [transferring, setTransfer] = useState(false)
   const { run, error, busy } = useAction()
   const others = team.members.filter((m) => m.id !== team.me.id)
+  // Search narrows the list only. Saving and ownership transfer use every eligible member.
+  const query = memberSearch
+    .trim()
+    .replace(/^[@＠]/, '')
+    .toLowerCase()
+  const matches = others.filter((m) => m.name.toLowerCase().includes(query))
   const editors = others.filter((m) => initial?.editors.includes(m.id))
   const save = (e) => {
     e.preventDefault()
@@ -91,14 +99,44 @@ export function LibraryDialog({ team, initial, close, refresh, navigate }) {
         </Field>
         <div>
           <h3>指定成员</h3>
-          <div className="ye-line">
-            <span className="ye-row">
-              <Avatar name={team.me.name} />
-              {team.me.name}（我）
-            </span>
-            <Tag>所有者</Tag>
-          </div>
-          {others.map((m) => (
+          {others.length > 0 && (
+            <div className="ye-row">
+              <div className="ye-grow">
+                <Input
+                  type="search"
+                  className="ye-query"
+                  icon={<Search size={16} />}
+                  aria-label="搜索成员"
+                  placeholder="搜索成员"
+                  value={memberSearch}
+                  onChange={(e) => setMemberSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.preventDefault()
+                  }}
+                />
+              </div>
+              {memberSearch && (
+                <Small type="button" onClick={() => setMemberSearch('')}>
+                  清空搜索
+                </Small>
+              )}
+            </div>
+          )}
+          {!query && (
+            <div className="ye-line">
+              <span className="ye-row">
+                <Avatar name={team.me.name} />
+                {team.me.name}（我）
+              </span>
+              <Tag>所有者</Tag>
+            </div>
+          )}
+          {query && !matches.length && (
+            <div className="ye-note" role="status">
+              没有匹配的成员
+            </div>
+          )}
+          {matches.map((m) => (
             <div key={m.id} className="ye-line">
               <span className="ye-row">
                 <Avatar name={m.name} />
@@ -108,7 +146,7 @@ export function LibraryDialog({ team, initial, close, refresh, navigate }) {
                 label={m.name + ' 的权限'}
                 items={{ '': '跟随团队 · ' + roles[teamRole], ...permissionOptions }}
                 value={grants[m.id]}
-                onChange={(v) => setGrants({ ...grants, [m.id]: v })}
+                onChange={(v) => setGrants((previous) => ({ ...previous, [m.id]: v }))}
               />
             </div>
           ))}

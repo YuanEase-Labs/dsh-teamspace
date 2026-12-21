@@ -1,3 +1,5 @@
+import { gzip, gunzip } from 'node:zlib'
+import { promisify } from 'node:util'
 import { createServer, request } from 'node:https'
 import { X509Certificate } from 'node:crypto'
 import { checkServerIdentity } from 'node:tls'
@@ -19,6 +21,8 @@ import {
   word,
 } from './common.js'
 
+const compress = promisify(gzip)
+const decompress = promisify(gunzip)
 const servername = 'teamspace.lan'
 const maxRequest = 12 * 1024 * 1024
 const maxResponse = 24 * 1024 * 1024
@@ -84,7 +88,7 @@ export function readInvite(code) {
     throw invalid()
   }
 }
-async function bodyOf(stream, max) {
+async function bodyOf(stream, max, compressed = false) {
   let size = 0
   const parts = []
   for await (const part of stream) {
@@ -93,19 +97,22 @@ async function bodyOf(stream, max) {
     parts.push(part)
   }
   try {
-    return JSON.parse(Buffer.concat(parts).toString('utf8'))
+    const bytes = Buffer.concat(parts)
+    const decoded = compressed ? await decompress(bytes, { maxOutputLength: max }) : bytes
+    return JSON.parse(decoded.toString('utf8'))
   } catch {
     throw new Failure(400, 'json', '数据格式不正确')
   }
 }
 
-function answer(res, status, body) {
+function answer(res, status, body, encoded = false) {
   res.writeHead(status, {
+    ...(encoded ? { 'content-encoding': 'gzip' } : {}),
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
   })
-  res.end(JSON.stringify(body))
+  res.end(encoded ? body : JSON.stringify(body))
 }
 
 export async function startHub({ dir, host = '127.0.0.1', port = 47821, team, container = false, hostDeviceId }) {
@@ -131,17 +138,59 @@ export async function startHub({ dir, host = '127.0.0.1', port = 47821, team, co
         const token = req.headers.authorization?.match(/^Bearer ([\w-]{43})$/)?.[1]
         if (token) store.authenticate(token)
         if (!token) {
-          const slot = Math.floor(Date.now() / 60_000)
-          const last = attempts.get(ip)
-          const count = last?.slot === slot ? last.count + 1 : 1
-          if (attempts.size > 1024)
-            for (const [key, value] of attempts) if (value.slot !== slot) attempts.delete(key)
-          attempts.set(ip, { slot, count })
-          check(count <= 25, '尝试次数过多，请稍后再试', 429, 'rate')
+          // Charge failed attempts only. A whole team may enroll behind one router.
+          // Recheck after the asynchronous body read to serialize simultaneous failures.
+          const budget = () => {
+            const now = Date.now()
+            const prior = attempts.get(ip)
+            if (!prior || now - prior.start >= 60000) return { start: now, count: 0 }
+            check(prior.count < 25, '尝试次数过多，请稍后再试', 429, 'rate')
+            return prior
+          }
+          budget()
+          try {
+            const input = await bodyOf(req, 4096)
+            budget()
+            if (input?.op !== 'join') throw new Failure(401, 'unauthorized', '请先配对设备')
+            answer(res, 200, store.dispatch(null, input))
+          } catch (error) {
+            const current = budget()
+            current.count++
+            if (attempts.size >= 1024)
+              for (const [key, value] of attempts) if (Date.now() - value.start >= 60000) attempts.delete(key)
+            attempts.set(ip, current)
+            throw error
+          }
+          return
         }
-        const data = await bodyOf(req, token ? maxRequest : 4096)
-        if (!token && data?.op !== 'join') throw new Failure(401, 'unauthorized', '请先配对设备')
-        answer(res, 200, store.dispatch(token, data))
+        const data = await bodyOf(req, maxRequest)
+        if (data?.op === 'changes') {
+          const result = await store.changes.wait(store.authenticate(token), data.cursor, res)
+          if (res.destroyed || !server.listening) return
+          store.authenticate(token)
+          answer(res, 200, result)
+          return
+        }
+        const result = store.dispatch(token, data)
+        // Only negotiated list responses are compressed. Older clients still
+        // receive plain JSON. Never put pairing credentials in compressed data.
+        if (
+          (data.op === 'overview' || data.op === 'search') &&
+          result.items.length >= 100 &&
+          req.headers['accept-encoding'] === 'gzip'
+        ) {
+          const revision = store.changes.accessRevision
+          const packed = await compress(JSON.stringify(result), { level: 1 })
+          if (res.destroyed || !server.listening) return
+          // While zlib was running, a library may have changed hands or
+          // become private. Discard the stale bytes and authorize a fresh
+          // synchronous snapshot. The caller requested only an idempotent read.
+          if (revision !== store.changes.accessRevision) answer(res, 200, store.dispatch(token, data))
+          else {
+            store.authenticate(token)
+            answer(res, 200, packed, true)
+          }
+        } else answer(res, 200, result)
         if (data.op === 'doc.save' && data.source) queue.run()
       } catch (e) {
         const { status, body } = errorBody(e)
@@ -150,7 +199,8 @@ export async function startHub({ dir, host = '127.0.0.1', port = 47821, team, co
     },
   )
   server.setTimeout(20000, (socket) => socket.destroy())
-  server.maxConnections = 100
+  server.keepAliveTimeout = 15000
+  server.maxConnections = 320
   try {
     server.listen(port, container ? '0.0.0.0' : host)
     await once(server, 'listening')
@@ -181,7 +231,22 @@ export async function startHub({ dir, host = '127.0.0.1', port = 47821, team, co
   }
 }
 
-export async function send(target, data, signal) {
+const safeReads = new Set([
+  'overview',
+  'ping',
+  'unread',
+  'changes',
+  'search',
+  'get',
+  'inbox',
+  'knowledge.search',
+  'knowledge.context',
+  'knowledge.graph',
+  'file.read',
+  'file.info',
+])
+
+export async function send(target, data, signal, agent = false) {
   signal?.throwIfAborted()
   const { host, port, ca, pin, token } = target
   endpoint(host, port)
@@ -189,6 +254,13 @@ export async function send(target, data, signal) {
   check(bytes.length <= maxRequest, '数据过大，请分批处理', 413)
   check(ca && pin && /^[0-9a-f]{64}$/.test(pin), '缺少主机验证信息', 502, 'identity')
   const headers = { 'Content-Type': 'application/json', 'Content-Length': bytes.length }
+  // A pooled socket could have been closed by the host during a restart.
+  // Wait for the server before handing a mutation body to the socket. Only
+  // an *unsent* mutation can move to a new connection, never a submitted one.
+  const readOnly = safeReads.has(data?.op)
+  const expect = agent && !readOnly
+  if (expect) headers.Expect = '100-continue'
+  if (data?.op === 'overview' || data?.op === 'search') headers['Accept-Encoding'] = 'gzip'
   if (token) headers.Authorization = 'Bearer ' + token
   try {
     return await new Promise((resolve, reject) => {
@@ -199,7 +271,7 @@ export async function send(target, data, signal) {
           servername,
           path: '/v1/teamspace',
           method: 'POST',
-          agent: false,
+          agent,
           ca,
           rejectUnauthorized: true,
           minVersion: 'TLSv1.3',
@@ -211,7 +283,7 @@ export async function send(target, data, signal) {
           headers,
         },
         (res) => {
-          bodyOf(res, maxResponse)
+          bodyOf(res, maxResponse, res.headers['content-encoding'] === 'gzip')
             .then((result) => {
               if (res.statusCode !== 200)
                 reject(new Failure(res.statusCode, result?.code || 'server', word(result?.error, '错误', 256)))
@@ -220,8 +292,26 @@ export async function send(target, data, signal) {
             .catch(reject)
         },
       )
-      req.on('error', reject)
-      req.end(bytes)
+      let submitted = false
+      const submit = () => {
+        submitted = true
+        req.end(bytes)
+      }
+      req.on('error', (error) => {
+        if (
+          agent &&
+          req.reusedSocket &&
+          ['ECONNRESET', 'EPIPE'].includes(error.code) &&
+          (readOnly || !submitted) &&
+          !signal?.aborted
+        )
+          resolve(send(target, data, signal))
+        else reject(error)
+      })
+      if (expect) {
+        req.once('continue', submit)
+        req.flushHeaders()
+      } else submit()
     })
   } catch (e) {
     signal?.throwIfAborted()
