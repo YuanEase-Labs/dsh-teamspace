@@ -1,4 +1,3 @@
-import { Agent } from 'node:https'
 import { join } from 'node:path'
 import {
   addresses,
@@ -11,7 +10,7 @@ import {
   saveSettings,
   word,
 } from './common.js'
-import { encodeInvite, readInvite, send, startHub } from './network.js'
+import { encodeInvite, PairedAgent, readInvite, send, startHub } from './network.js'
 
 export class Device {
   constructor(dir) {
@@ -19,14 +18,7 @@ export class Device {
     this.file = join(dir, 'device.json')
     this.hubDir = join(dir, 'host')
     this.config = readSettings(this.file)
-    // No pool or TLS session is shared across devices or a change of pinned host.
-    this.agent = new Agent({
-      keepAlive: true,
-      maxSockets: 6,
-      maxFreeSockets: 2,
-      maxCachedSessions: 0,
-      timeout: 13000,
-    })
+    this.agent = this.config ? new PairedAgent(this.config.server) : null
     this.polls = new Map()
     this.busy = false
     this.hub = null
@@ -43,7 +35,10 @@ export class Device {
   }
   save(config) {
     saveSettings(this.file, config)
-    if (config?.server !== this.config?.server) this.disconnect()
+    if (config?.server !== this.config?.server) {
+      this.disconnect()
+      if (config) this.agent = new PairedAgent(config.server)
+    }
     this.config = config
   }
   status() {
@@ -128,7 +123,8 @@ export class Device {
   disconnect() {
     for (const pending of this.polls.values()) pending.controller.abort()
     this.polls.clear()
-    this.agent.destroy()
+    this.agent?.destroy()
+    this.agent = null
   }
   // Multiple DSH views (sidebar, workspace and pop-outs) share one outstanding
   // request per local device and cursor. Closing one view cannot cancel another.
