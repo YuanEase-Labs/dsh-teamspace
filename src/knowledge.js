@@ -1,4 +1,4 @@
-import { check, word } from './common.js'
+import { check, digest, word } from './common.js'
 
 // The shared host owns the index. Never store ACL copies or answers in it.
 const folded = (s) => s.normalize('NFKC').toLowerCase()
@@ -67,9 +67,12 @@ function* passages(body, location) {
   }
 }
 
+const createFts = 'CREATE VIRTUAL TABLE IF NOT EXISTS kb_fts USING fts5(title,body);'
 const fields = { hypothesis: '改进假设', experiment: '验证方法', criteria: '验收标准', outcome: '验证结果' }
 export class Knowledge {
   constructor(ws) {
+    this.ranks = new Map()
+    this.graphs = new Map()
     this.ws = ws
     this.db = ws.db
     this.db.db.exec(
@@ -77,10 +80,22 @@ export class Knowledge {
         'CREATE INDEX IF NOT EXISTS kb_queue ON kb_docs(extraction);' +
         'CREATE TABLE IF NOT EXISTS kb_chunks (id INTEGER PRIMARY KEY, itemId TEXT NOT NULL REFERENCES items(id), source TEXT NOT NULL, field TEXT NOT NULL, locator TEXT NOT NULL, start INTEGER NOT NULL, text TEXT NOT NULL);' +
         'CREATE INDEX IF NOT EXISTS kb_owner ON kb_chunks(itemId,source);' +
-        'CREATE VIRTUAL TABLE IF NOT EXISTS kb_fts USING fts5(title,body,detail=column);' +
+        createFts +
         'CREATE TABLE IF NOT EXISTS kb_links (origin TEXT NOT NULL REFERENCES items(id),target TEXT NOT NULL,relation TEXT NOT NULL,version INTEGER,source TEXT NOT NULL,PRIMARY KEY(origin,target,relation,source));' +
         'CREATE INDEX IF NOT EXISTS kb_target ON kb_links(target);',
     )
+    // 0.2.0 omitted token positions, forcing BM25 to retokenize every hit. Keep
+    // rowids and original-file tokens intact, even if their extractor is offline.
+    const { sql } = this.db.one("SELECT sql FROM sqlite_schema WHERE name='kb_fts'")
+    if (/detail\s*=\s*column/i.test(sql))
+      this.db.tx(() =>
+        this.db.db.exec(
+          'ALTER TABLE kb_fts RENAME TO kb_fts_old;' +
+            createFts +
+            'INSERT INTO kb_fts(rowid,title,body) SELECT rowid,title,body FROM kb_fts_old;' +
+            'DROP TABLE kb_fts_old;',
+        ),
+      )
     // Old installations and writes made during a rollback are rebuilt one record at a time.
     for (const { id } of this.db.all(
       'SELECT i.id FROM items i LEFT JOIN kb_docs k ON k.id=i.id WHERE k.version IS NOT i.version',
@@ -160,6 +175,14 @@ export class Knowledge {
   visible(me, libraryId) {
     return libraryId === undefined ? this.ws.accessList(me) : JSON.stringify([this.ws.library(me, libraryId).id])
   }
+  syncVersion() {
+    const stamp = this.db.readVersion()
+    if (this.rankVersion !== stamp) {
+      this.ranks.clear()
+      this.graphs.clear()
+      this.rankVersion = stamp
+    }
+  }
   search(me, input) {
     const query = word(input.query, '检索词', 400)
     const context = input.op === 'knowledge.context'
@@ -171,17 +194,46 @@ export class Knowledge {
     const match = [...identifiers(query), '(' + group + ')'].join(' AND ')
     const visible = this.visible(me, input.libraryId)
     const exact = folded(query)
-    const rows = this.db.all(
-      'SELECT i.id,i.kind,i.libraryId,i.title,i.identifier,i.version,c.source,c.field,c.locator,c.start,c.text FROM kb_fts ' +
-        'JOIN kb_chunks c ON c.id=kb_fts.rowid JOIN items i ON i.id=c.itemId ' +
-        'WHERE kb_fts MATCH ? AND i.archived=0 AND i.libraryId IN (SELECT value FROM json_each(?)) ' +
-        'ORDER BY bm25(kb_fts,4,1),c.id LIMIT ?',
-      match,
-      visible,
-      Math.max(100, limit * 5),
-    )
+    // Share the ranking work for concurrent readers, never the text or the
+    // answer. Even on a hit re-read the current items with this caller's ACL.
+    this.syncVersion()
+    const ranked = (expression) => {
+      const cap = Math.max(100, limit * 5)
+      const key = digest(JSON.stringify([expression, visible, cap]))
+      const ids = this.ranks.get(key)
+      if (ids)
+        return this.db.all(
+          'SELECT c.id chunkId,i.id,i.kind,i.libraryId,i.title,i.identifier,i.version,c.source,c.field,c.locator,c.start,c.text ' +
+            'FROM json_each(?) r JOIN kb_chunks c ON c.id=r.value JOIN items i ON i.id=c.itemId ' +
+            'WHERE i.archived=0 AND i.libraryId IN (SELECT value FROM json_each(?)) ORDER BY r.key',
+          ids,
+          visible,
+        )
+      const matches = this.db.all(
+        'SELECT kb_fts.rowid chunkId,i.id,i.kind,i.libraryId,i.title,i.identifier,i.version,c.source,c.field,c.locator,c.start,c.text FROM kb_fts ' +
+          'JOIN kb_chunks c ON c.id=kb_fts.rowid JOIN items i ON i.id=c.itemId ' +
+          'WHERE kb_fts MATCH ? AND i.archived=0 AND i.libraryId IN (SELECT value FROM json_each(?)) ' +
+          "AND rank MATCH 'bm25(4,1)' ORDER BY rank LIMIT ?",
+        expression,
+        visible,
+        cap,
+      )
+      if (this.ranks.size >= 64) this.ranks.delete(this.ranks.keys().next().value)
+      this.ranks.set(key, JSON.stringify(matches.map((row) => row.chunkId)))
+      return matches
+    }
+    // A common title can crowd an exact passage out of the top 100. Reserve
+    // its place first, then keep the regular loose matches for recall. In the
+    // interleaved CJK index the first stable token inside a word is its bigram.
+    let rows = []
+    if (/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{3,}$/u.test(exact))
+      rows = ranked('"' + terms(exact).slice(2).join(' ') + '"')
+    if (rows.length < limit || (context && new Set(rows.map((row) => row.id)).size < limit)) {
+      const seen = new Set(rows.map((row) => row.chunkId))
+      rows.push(...ranked(match).filter((row) => !seen.has(row.chunkId)))
+    }
     const candidates = rows
-      .map((hit, index) => {
+      .map(({ chunkId, ...hit }, index) => {
         const haystack = folded((hit.identifier ?? '') + ' ' + hit.title + ' ' + hit.text)
         const coverage = keys.filter((k) => haystack.includes(k)).length / keys.length
         const score = coverage + (haystack.includes(exact) ? 2 : 0) + 1 / (index + 2)
@@ -202,6 +254,12 @@ export class Knowledge {
     check(!center.archived, '内容不存在，或你已无权访问', 404, 'not_found')
     const access = this.visible(me, input.libraryId)
     check(JSON.parse(access).includes(center.libraryId), '内容不在该资料库', 404, 'not_found')
+    // Graphs contain only the visible node summaries and edges. Check the
+    // center and the complete, current set of libraries before sharing a view.
+    this.syncVersion()
+    const key = JSON.stringify([center.id, access])
+    const previous = this.graphs.get(key)
+    if (previous) return previous
     const itemNode = ({ id, kind, title, libraryId, version }) => ({ id, kind, label: title, libraryId, version })
     const nodes = new Map([[center.id, itemNode(center)]]),
       edges = new Map()
@@ -209,10 +267,11 @@ export class Knowledge {
       truncated = false
     for (let hop = 0; hop < 2 && frontier.length; hop++) {
       const rows = this.db.all(
-        'WITH allowed AS (SELECT id,title,kind,libraryId,version FROM items WHERE archived=0 AND libraryId IN (SELECT value FROM json_each(?))), ' +
+        'WITH allowed AS (SELECT value FROM json_each(?)), ' +
           'frontier AS (SELECT value id FROM json_each(?)) ' +
           'SELECT DISTINCT l.origin,l.target,l.relation,l.version,a.title aTitle,a.kind aKind,a.libraryId aLib,a.version aVersion,b.title bTitle,b.kind bKind,b.libraryId bLib,b.version bVersion ' +
-          'FROM kb_links l JOIN allowed a ON l.origin=a.id LEFT JOIN allowed b ON l.target=b.id ' +
+          'FROM kb_links l JOIN items a ON l.origin=a.id AND a.archived=0 AND a.libraryId IN allowed ' +
+          'LEFT JOIN items b ON l.target=b.id AND b.archived=0 AND b.libraryId IN allowed ' +
           "WHERE (l.origin IN frontier OR l.target IN frontier) AND (l.target LIKE 'term:%' OR b.id IS NOT NULL) " +
           "ORDER BY l.relation='提及',l.origin,l.target LIMIT 161",
         access,
@@ -251,6 +310,13 @@ export class Knowledge {
         })
       }
     }
-    return { nodes: [...nodes.values()], edges: [...edges.values()], truncated }
+    const result = Object.freeze({
+      nodes: Object.freeze([...nodes.values()].map(Object.freeze)),
+      edges: Object.freeze([...edges.values()].map(Object.freeze)),
+      truncated,
+    })
+    if (this.graphs.size >= 32) this.graphs.delete(this.graphs.keys().next().value)
+    this.graphs.set(key, result)
+    return result
   }
 }

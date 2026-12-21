@@ -131,4 +131,4 @@ macOS 初次连接时请允许 DeepSeek Harness 访问本地网络。若 DSH 提
 
 YuanEase Labs 将团队知识、创新验证和项目跟进的协作经验整理为独立的社区插件。项目与 DeepSeek 官方无隶属关系。欢迎通过 [Discussions](https://github.com/YuanEase-Labs/dsh-teamspace/discussions) 分享内网使用场景，通过 [Issues](https://github.com/YuanEase-Labs/dsh-teamspace/issues) 提交可复现的问题。
 
-[贡献与测试说明](CONTRIBUTING.md) · [Apache License 2.0](LICENSE)
+[100 组团队协作与性能验收](docs/swarm.md) · [贡献与测试说明](CONTRIBUTING.md) · [Apache License 2.0](LICENSE)

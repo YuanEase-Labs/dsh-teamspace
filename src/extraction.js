@@ -8,7 +8,7 @@ export function extractionQueue(store) {
   const run = () => {
     if (active || closed) return
     const next = store.one(
-      "SELECT k.id,i.title,i.identifier,json_extract(i.details,'$.file.extension') extension,o.bytes FROM kb_docs k JOIN items i ON i.id=k.id JOIN originals o ON o.itemId=k.id WHERE k.extraction='pending' ORDER BY k.rowid LIMIT 1",
+      "SELECT k.id,i.libraryId,i.title,i.identifier,json_extract(i.details,'$.file.extension') extension,o.bytes FROM kb_docs k JOIN items i ON i.id=k.id JOIN originals o ON o.itemId=k.id WHERE k.extraction='pending' ORDER BY k.rowid LIMIT 1",
     )
     if (!next) return
     let worker,
@@ -32,6 +32,7 @@ export function extractionQueue(store) {
           return
         }
       }
+      store.changes.item(next.libraryId, next.id)
       setImmediate(run)
     }
     try {

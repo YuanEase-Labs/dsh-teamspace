@@ -18,12 +18,16 @@ export function role(library, userId) {
 
 function showLibrary(lib, userId, members) {
   const access = role(lib, userId)
-  const targets = members.map(({ id }) => ({ id, level: levels.indexOf(role(lib, id)) }))
+  const custom = JSON.parse(lib.grants)
+  const targets = members.map(({ id }) => ({
+    id,
+    level: levels.indexOf(id === lib.ownerId ? 'owner' : (custom[id] ?? lib.teamRole)),
+  }))
   const allowed = (minimum) => targets.filter((m) => m.level >= levels.indexOf(minimum)).map((m) => m.id)
   return {
     ...lib,
     access,
-    grants: access === 'owner' ? JSON.parse(lib.grants) : undefined,
+    grants: access === 'owner' ? custom : undefined,
     readers: levels.indexOf(access) >= 2 ? allowed('view') : [],
     editors: levels.indexOf(access) >= 3 ? allowed('edit') : [],
   }
@@ -47,6 +51,7 @@ const summary =
 export class Workspace {
   constructor(store) {
     this.db = store
+    this.pages = new Map()
     store.db.exec(`
       CREATE TABLE IF NOT EXISTS libraries (
         id TEXT PRIMARY KEY, title TEXT NOT NULL, teamRole TEXT NOT NULL,
@@ -88,6 +93,10 @@ export class Workspace {
     const lib = present(this.db.one('SELECT * FROM libraries WHERE id=?', word(id, '资料库编号')))
     visible(lib, me.id, minimum)
     return lib
+  }
+  canEdit(memberId, libraryId) {
+    const library = present(this.db.one('SELECT * FROM libraries WHERE id=?', libraryId))
+    return levels.indexOf(role(library, memberId)) >= levels.indexOf('edit')
   }
   visibleLibraries(me) {
     return this.db
@@ -348,6 +357,16 @@ export class Workspace {
       Number.isSafeInteger(limit) && limit > 0 && limit <= 1000 && Number.isSafeInteger(offset) && offset >= 0,
       '分页参数无效',
     )
+    // The previous row's original timestamp survives concurrent edits. A tie
+    // uses its stable rowid, resolving the bookmark only within the caller's scope.
+    if (input.before !== undefined) {
+      const { id, updatedAt } = input.before ?? {}
+      check(!offset && Number.isSafeInteger(updatedAt), '分页参数无效')
+      filters.push(
+        '(updatedAt,rowid) < (?, (SELECT rowid FROM items WHERE id=? AND libraryId IN (SELECT value FROM json_each(?))))',
+      )
+      args.push(updatedAt, word(id, '分页位置'), args[0])
+    }
     const excerpt = query ? ',substr(body,max(1,instr(lower(body),?)-48),160) AS excerpt' : ''
     const matched = this.db.all(
       'SELECT ' +
@@ -393,6 +412,13 @@ export class Workspace {
     for (const recipient of mentions) this.notify(me, recipient, item, 'mention', id)
     return this.db.one('SELECT * FROM comments WHERE id=?', id)
   }
+  unread(me) {
+    return this.db.one(
+      'SELECT count(*) AS unread FROM notifications n JOIN items i ON n.itemId=i.id WHERE n.memberId=? AND n.readAt IS NULL AND i.libraryId IN (SELECT value FROM json_each(?))',
+      me.id,
+      this.accessList(me),
+    ).unread
+  }
   inbox(me) {
     const query = ` FROM notifications n JOIN items i ON n.itemId=i.id LEFT JOIN comments c ON n.commentId=c.id
       WHERE n.memberId=? AND i.libraryId IN (SELECT value FROM json_each(?))`
@@ -403,11 +429,43 @@ export class Workspace {
         ' ORDER BY n.readAt IS NULL DESC,n.createdAt DESC,n.rowid DESC LIMIT 150',
       ...args,
     )
-    const { unread } = this.db.one('SELECT count(*) AS unread' + query + ' AND n.readAt IS NULL', ...args)
-    return { notifications, unread }
+    return { notifications, unread: this.unread(me) }
   }
-  overview(me) {
-    return { libraries: this.libraries(me), ...this.list(me, { limit: 1000 }), ...this.inbox(me) }
+  // Only summaries are shared. Compute the visible set inside the current
+  // transaction on every request. Never reuse an inbox, an ACL or a cursor.
+  firstPage(me, libraries) {
+    const version = this.db.readVersion()
+    if (this.pageVersion !== version) {
+      this.pages.clear()
+      this.pageVersion = version
+    }
+    const key = JSON.stringify(libraries.map((l) => l.id))
+    const previous = this.pages.get(key)
+    if (previous) return previous
+    const page = this.list(me, { limit: 1000 })
+    if (page.items.length >= 100) {
+      page.items.forEach(Object.freeze)
+      Object.freeze(page.items)
+      if (this.pages.size >= 4) this.pages.delete(this.pages.keys().next().value)
+      this.pages.set(key, page)
+    }
+    return page
+  }
+  overview(me, ids) {
+    const libraries = this.libraries(me)
+    const inbox = this.inbox(me)
+    if (!ids) return { libraries, ...this.firstPage(me, libraries), ...inbox }
+    const items = ids.length
+      ? this.db.all(
+          'SELECT ' +
+            summary +
+            ' FROM items WHERE archived=0 AND id IN (SELECT value FROM json_each(?)) AND libraryId IN (SELECT value FROM json_each(?)) ORDER BY updatedAt DESC,rowid DESC',
+          JSON.stringify(ids),
+          JSON.stringify(libraries.map((l) => l.id)),
+        )
+      : []
+    const visible = new Set(items.map((i) => i.id))
+    return { libraries, ...inbox, delta: true, items, removed: ids.filter((id) => !visible.has(id)), more: false }
   }
   action(me, input) {
     switch (input.op) {

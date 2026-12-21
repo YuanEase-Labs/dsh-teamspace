@@ -21,6 +21,7 @@ import {
   pages,
   mayEdit,
 } from './common.jsx'
+import { subscribe } from './subscription.js'
 import { readOverview } from './overview.js'
 import { Welcome, ConnectionForm, SettingsDialog } from './setup.jsx'
 import { LibraryDialog, ItemEditor, ConvertDialog } from './editor.jsx'
@@ -52,27 +53,27 @@ export function apply(ctx) {
 function SidebarIcon({ size }) {
   const [count, setCount] = useState(0)
   useEffect(() => {
-    const controller = new AbortController()
-    const check = async () => {
-      if (document.hidden || document.querySelector('.ye-space')) return
-      try {
-        if (!(await call('status', {}, controller.signal)).connected) return setCount(0)
-        const { unread } = await call('unread', {}, controller.signal)
-        setCount(unread)
-      } catch {
-        setCount(0)
-      }
-    }
+    const feed = subscribe({
+      call,
+      interval: 15000,
+      load: async (_previous, _next, signal) => {
+        const status = await call('status', {}, signal)
+        return status.connected ? call('unread', {}, signal) : null
+      },
+      apply: (value) => setCount(value?.unread || 0),
+      failed: () => setCount(0),
+    })
+    const visibility = () => feed.setVisible(!document.hidden && !document.querySelector('.ye-space'))
     const notify = (e) => setCount(e.detail)
-    check()
-    const timer = setInterval(check, 15000)
+    visibility()
+    window.addEventListener('ye-space', visibility)
     window.addEventListener('ye-unread', notify)
-    document.addEventListener('visibilitychange', check)
+    document.addEventListener('visibilitychange', visibility)
     return () => {
-      controller.abort()
-      clearInterval(timer)
+      feed.close()
+      window.removeEventListener('ye-space', visibility)
       window.removeEventListener('ye-unread', notify)
-      document.removeEventListener('visibilitychange', check)
+      document.removeEventListener('visibilitychange', visibility)
     }
   }, [])
   return (
@@ -100,41 +101,44 @@ function Space({ ctx }) {
   const [status, setStatus] = useState()
   const [team, setTeam] = useState()
   const [error, setError] = useState()
-  const seq = useRef(0)
-  const pending = useRef(false)
-  const refresh = useCallback(async (next) => {
-    const request = ++seq.current
-    pending.current = true
-    try {
-      const state = next || (await call('status'))
-      if (seq.current !== request) return
-      setStatus(state)
-      const value = state.connected ? await readOverview(call) : null
-      if (seq.current !== request) return
-      setTeam(value)
-      setError()
-      window.dispatchEvent(new CustomEvent('ye-unread', { detail: value?.unread || 0 }))
-    } catch (e) {
-      if (seq.current !== request) return
-      setError(e)
-      if (e.status === 401 || e.status === 403) setTeam(null)
-    } finally {
-      if (seq.current === request) pending.current = false
+  const watch = useRef()
+  const refresh = useCallback((next) => watch.current?.refresh(next), [])
+  useEffect(() => {
+    const notify = (unread) => window.dispatchEvent(new CustomEvent('ye-unread', { detail: unread || 0 }))
+    const feed = subscribe({
+      call,
+      interval: 6000,
+      load: async (previous, next, signal) => {
+        const state = next || (await call('status', {}, signal))
+        signal.throwIfAborted()
+        setStatus((old) => (JSON.stringify(old) === JSON.stringify(state) ? old : state))
+        return state.connected ? readOverview(call, previous, signal) : null
+      },
+      apply: (value) => {
+        setTeam(value)
+        setError()
+        notify(value?.unread)
+      },
+      failed: (error) => {
+        setError(error)
+        if ([401, 403].includes(error.status)) {
+          setTeam(null)
+          notify(0)
+        }
+      },
+    })
+    watch.current = feed
+    const visibility = () => feed.setVisible(!document.hidden)
+    visibility()
+    window.dispatchEvent(new Event('ye-space'))
+    document.addEventListener('visibilitychange', visibility)
+    return () => {
+      watch.current = null
+      feed.close()
+      window.dispatchEvent(new Event('ye-space'))
+      document.removeEventListener('visibilitychange', visibility)
     }
   }, [])
-  useEffect(() => {
-    refresh()
-    const poll = () => {
-      if (!document.hidden && !pending.current) refresh()
-    }
-    const timer = setInterval(poll, 6000)
-    document.addEventListener('visibilitychange', poll)
-    return () => {
-      seq.current++
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange', poll)
-    }
-  }, [refresh])
   return (
     <div className="ye-space">
       <style>{css + catalogCss + detailCss}</style>
@@ -155,7 +159,10 @@ function Space({ ctx }) {
       ) : status && !status.connected ? (
         <Welcome status={status} onReady={refresh} />
       ) : team ? (
-        <Dashboard key={team.me.deviceId} {...{ ctx, team, status, error, refresh }} />
+        <Dashboard
+          key={[team.teamId, team.me.id, team.me.deviceId].join('/')}
+          {...{ ctx, team, status, error, refresh }}
+        />
       ) : (
         <div className="ye-empty" role="status">
           正在连接团队空间…
@@ -184,6 +191,7 @@ function Dashboard({ ctx, team, status, error, refresh }) {
   const canWrite = mayEdit(lib?.access)
   const close = () => setDialog()
   const jump = (target, version, replace = false) => {
+    setNotice('')
     if (target.libraryId) setLibrary(target.libraryId)
     if (target.projectId) setProject(target.projectId)
     if (!replace) setTrail((prev) => [...prev, detail])
@@ -204,6 +212,7 @@ function Dashboard({ ctx, team, status, error, refresh }) {
     setTrail(trail.slice(0, -1))
   }
   function navigate(tab, newLib = lib?.id) {
+    setNotice('')
     setPage(tab)
     setLibrary(newLib)
     setSearch('')
@@ -258,15 +267,22 @@ function Dashboard({ ctx, team, status, error, refresh }) {
       return () => clearTimeout(t)
     }
   }, [notice])
+  const hidden = (id) => id && !team.libraries.some((l) => l.id === id)
+  const revoked =
+    hidden(libId) ||
+    hidden(detail?.libraryId) ||
+    hidden(dialog?.libraryId) ||
+    (dialog?.type === 'library' &&
+      dialog.libraryId &&
+      !team.libraries.some((l) => l.id === dialog.libraryId && l.access === 'owner'))
   useEffect(() => {
-    if (
-      (detail?.libraryId && !team.libraries.some((l) => l.id === detail.libraryId)) ||
-      (dialog?.libraryId && !team.libraries.some((l) => l.id === dialog.libraryId))
-    ) {
+    if (revoked) {
       navigate('doc')
       setNotice('对该资料库的访问权已变更。')
     }
-  }, [team])
+  }, [revoked])
+  // Suppress the editor, citations and permissions dialog in this render too.
+  if (revoked) return null
   return (
     <div className="ye-shell">
       <header className="ye-head">
